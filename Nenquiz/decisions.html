@@ -157,6 +157,66 @@ $('krev').onclick = () => {
   };
 };
 </script>
+<section class="card" aria-labelledby="gh"><span class="tag">Technical investigation · GitHub</span><h2 id="gh">Open an issue about the generator failure</h2>
+  <p class="sub">Destination: public repository joseevila/Data-Visualization. Edit, review, then confirm. An issue asks for work; it changes no code.</p>
+  <div id="gf"><label for="gt"><b>Issue title</b></label><br><input id="gt" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px;margin:4px 0 10px">
+    <label for="gd"><b>Description</b></label><br><textarea id="gd" rows="20" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"></textarea>
+    <p><label for="gp"><b>Edit passcode</b></label> <input id="gp" type="password" autocomplete="off" style="width:180px"> <button id="grev" type="button">Review issue</button></p></div>
+  <div id="grv" hidden></div><p id="gres" role="status" aria-live="polite"></p></section>
+<script type="module">
+const $ = (i) => document.getElementById(i);
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('gt').value = 'Generator fails with combined wording and period targets: 390,633 of 399,792 unique chronology questions';
+$('gd').value = `## Observed
+On a test copy of the question bank, the generator (Nenquiz/build-db.mjs plus test changes) stopped with:
+\`chrono: only 390633/399792 unique questions\`
+The test changes were not applied to the live bank.
+
+## Expected
+399,792 unique chronology questions (133,264 per level), 45-55% "most recently" wording at each level, and a Modern (1800+) hard-minus-easy gap of at most 11.1 points.
+
+## Evidence (synthetic data, 4 Dec 2026 snapshot)
+- Current bank, "most recently" wording: 18.0% easy, 56.0% medium, 73.0% hard.
+- Wording-only test: 50% at every level, but the Modern gap widened from 11.1 to 15.8 points.
+- Failed combined test: easy needed 57,473 of 66,632 "most recently" questions.
+- Records: https://nenquiz-history.vercel.app/detail?view=b&difficulty=3&q=chrono%3Alast
+- Decision page: https://nenquiz-history.vercel.app/decisions
+
+## Hypothesis (not proven)
+There may be too few unique event combinations for some level, wording and period mixes.
+
+## Requested investigation
+Count how many unique questions can exist for each level, wording and period mix, and say whether both targets are reachable together.
+
+## Limits
+The modified test script is not in this repository, so the failure cannot be rerun from the committed code. A second attempt was interrupted without results.
+
+Current state: the Easy wording target was changed to 45% as a labelled practice scenario. That changes a target only, not the generator or the bank.`;
+const requestId = 'issue-' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36));
+$('grev').onclick = () => {
+  const title = $('gt').value.trim(), body = $('gd').value.trim();
+  if (!title || !body) { $('gres').textContent = 'Title and description are required.'; return; }
+  if (!$('gp').value) { $('gres').textContent = 'Enter the edit passcode.'; return; }
+  $('gres').textContent = ''; $('gf').hidden = true; $('grv').hidden = false;
+  $('grv').innerHTML = `<div class="assoc"><b>Review.</b> Repository: joseevila/Data-Visualization (public) · Request marker: ${requestId}<br>Title: <b>${esc(title)}</b><pre style="white-space:pre-wrap;font:inherit;margin:8px 0">${esc(body)}</pre></div>
+    <p><button id="ggo" type="button">Confirm and create issue</button> <button id="gno" type="button">Cancel</button></p>`;
+  let busy = false;
+  $('gno').onclick = () => { $('grv').hidden = true; $('gf').hidden = false; $('gres').textContent = 'Cancelled. No issue was created.'; };
+  $('ggo').onclick = async () => {
+    if (busy) return; busy = true; $('ggo').disabled = true; $('gno').disabled = true; $('gres').textContent = 'Creating…';
+    try {
+      const r = await fetch('/api/github', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, body, requestId, passcode: $('gp').value, confirmed: true }) });
+      const d = await r.json().catch(() => ({}));
+      const link = d.url ? ` · <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url)}</a>` : '';
+      if (r.ok) $('gres').innerHTML = `Created. Issue <b>#${esc(d.number)}</b> · marker ${esc(d.requestId)}${link}`;
+      else {
+        $('gres').innerHTML = `Not created: ${esc(d.error || r.status)}${d.status ? ' (' + esc(d.status) + ')' : ''}${link}`;
+        if (r.status === 401 || r.status === 409) { $('grv').hidden = true; $('gf').hidden = false; }
+      }
+    } catch { $('gres').textContent = 'No answer. Open the Issues page and check before trying again.'; }
+  };
+};
+</script>
 </main>
 </body>
 </html>

@@ -129,6 +129,7 @@
   <div class="active" id="active" role="status" aria-live="polite"></div>
 
   <section class="kpis" id="kpis" aria-label="Key figures"></section>
+  <div id="xai" role="status" aria-live="polite" hidden style="background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:14px;margin-top:12px;max-width:720px;font-size:14px;line-height:1.5"></div>
 
   <div class="row">
     <section class="card" aria-labelledby="t-time">
@@ -235,7 +236,7 @@ function render() {
     ? `<span>Showing:</span>${chips.map(([id, t]) => `<span class="chip">${esc(t)}<button type="button" aria-label="Remove filter ${esc(t)}" data-clear="${id}">×</button></span>`).join('')}`
     : '<span>Showing: all periods · all categories · all levels</span>';
   $('active').querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => { clearOne(b.dataset.clear); $(b.dataset.clear).focus(); }));
-  renderHeadline(s); renderKpis(s); renderTimeline(s); renderCmp(s);
+  renderHeadline(s); renderKpis(s); wireExplain(s); renderTimeline(s); renderCmp(s);
   const all = sum(TIME, (t) => t.n), modern = sum(TIME.filter((t) => t.era === 'Modern (1800+)'), (t) => t.n);
   $('next-cov').textContent = `${pct(modern, all)} of history mentions concern events after 1800. Is that because there are more modern events, or because each one is reused more?`;
   // the diagnostics inherit the current period and difficulty (category is History there)
@@ -254,7 +255,7 @@ function kpiCard({ value, empty, label, comp, scopeText, def, link, lead }) {
   return `<article class="kpi${lead ? ' lead' : ''}">
     <div class="v${empty ? ' empty' : ''}">${value}</div><div class="l">${label}</div>
     <div class="c">${comp}</div><div class="scope">${scopeText}</div>
-    <details class="def"><summary>Definition</summary><p>${def}</p></details>${link ? `<a href="${link[0]}">${link[1]}</a>` : ''}</article>`;
+    <details class="def"><summary>Definition</summary><p>${def}</p></details>${lead && !empty ? '<button type="button" id="xai-btn" style="margin-top:8px;align-self:flex-start">Explain with AI</button>' : ''}${link ? `<a href="${link[0]}">${link[1]}</a>` : ''}</article>`;
 }
 
 function renderKpis(s) {
@@ -287,6 +288,29 @@ function renderKpis(s) {
       comp: `on <b>${C.flagged} of ${C.total}</b> countries (missing continent or area, ambiguous currency)`, link: ['/dashboard', 'Data quality →'],
       def: 'Sum of dq_flags in gumbel_quiz_gold.country_profile. A country can carry more than one flag. Unit: flags.' }),
   ].join('');
+}
+
+let xaiRun = 0;
+function wireExplain(s) {
+  const box = $('xai'), btn = $('xai-btn');
+  xaiRun++; box.hidden = true; box.innerHTML = '';   // a new filter makes the old explanation stale
+  if (!btn) return;
+  btn.onclick = async () => {
+    const run = ++xaiRun;
+    btn.disabled = true; box.hidden = false; box.textContent = 'Explaining…';
+    try {
+      const r = await fetch('/api/explain-figure', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ era: s.era, difficulty: s.dif }) });
+      const d = await r.json();
+      if (run !== xaiRun) return;
+      if (!r.ok) throw new Error(d.error || 'No explanation available');
+      const f = d.figures, n = (x) => `${x.pct.toFixed(1)}% (${fmt(x.part)} of ${fmt(x.total)} ${x.unit})`;
+      box.innerHTML = `<b>AI explanation</b> · ${esc(f.filters.period)} · ${esc(f.filters.difficulty)}
+        <p style="margin:8px 0">${esc(d.explanation)}</p>
+        <div style="font-size:12px;color:var(--ink2)">Figures sent: selected view <b>${n(f.value)}</b>; ${esc(f.comparison.label.toLowerCase())} <b>${n(f.comparison)}</b>; difference <b>${f.differenceInPoints > 0 ? '+' : ''}${f.differenceInPoints.toFixed(1)} points</b>. Written by ${esc(d.model)} on Groq; check it against the figures.</div>`;
+    } catch (e) {
+      if (run === xaiRun) box.textContent = 'The explanation is not available: ' + e.message;
+    } finally { btn.disabled = false; }
+  };
 }
 
 function renderTimeline(s) {

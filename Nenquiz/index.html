@@ -179,10 +179,12 @@ function answer(q, k) {
   const last = s.mode === 'test' && s.i === s.qs.length - 1;
   document.getElementById('after').innerHTML = `
     <div class="fact"><b>${ok ? 'Correct.' : 'Not quite.'}</b> ${esc(q.fact)}</div>
+    <div id="quick-out" aria-live="polite"></div>
     <div id="src-out"></div>
     <div id="why-out" aria-live="polite"></div>
-    <div class="next" style="justify-content:space-between"><button class="btn ghost" id="why">Why?</button><button class="btn" id="next">${last ? 'See my result' : 'Next'}</button></div>`;
-  document.getElementById('why').onclick = () => explain(q, k);
+    <div class="next" style="justify-content:space-between"><button class="btn ghost" id="more">Know More</button><button class="btn" id="next">${last ? 'See my result' : 'Next'}</button></div>`;
+  document.getElementById('more').onclick = () => knowMore(q, k);
+  if (!ok) quickWhy(q, k);
   sourcesFor(q).then((html) => { const el = document.getElementById('src-out'); if (el) el.innerHTML = html; });
   const go = () => {
     if (s.mode === 'test') { if (last) results(); else { s.i++; showQuestion(); } }
@@ -190,19 +192,35 @@ function answer(q, k) {
   };
   document.getElementById('next').onclick = go;
   document.getElementById('next').focus();
-  keyHandler = (e) => { if (e.target && e.target.id === 'why') return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  keyHandler = (e) => { if (e.target && e.target.id === 'more') return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
 }
 
 // AI tutor: server-side function /api/explain calls Groq; no key in the browser.
-async function explain(q, k) {
-  const btn = document.getElementById('why'), out = document.getElementById('why-out');
+// A wrong answer gets a one-line explanation at once; "Know More" asks for the longer one.
+async function askTutor(q, k, detail) {
+  const r = await fetch('/api/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact, detail }) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.explanation) throw new Error(data.error || 'unavailable');
+  return data.explanation;
+}
+async function quickWhy(q, k) {
+  const out = document.getElementById('quick-out');
+  out.innerHTML = '<p class="tutor wait">Asking the tutor…</p>';
+  try {
+    const text = await askTutor(q, k, 'short');
+    if (out.isConnected) out.innerHTML = `<p class="tutor"><b>Why:</b> ${esc(text)}<small>AI (Groq) · may contain mistakes</small></p>`;
+  } catch (e) {
+    if (out.isConnected) out.innerHTML = '<p class="tutor wait">No quick explanation right now. Try “Know More”.</p>';
+  }
+}
+async function knowMore(q, k) {
+  const btn = document.getElementById('more'), out = document.getElementById('why-out');
   btn.disabled = true; out.innerHTML = '<p class="tutor wait">Asking the tutor…</p>';
   try {
-    const r = await fetch('/api/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact }) });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok || !data.explanation) throw new Error(data.error || 'unavailable');
-    out.innerHTML = `<p class="tutor"><b>Tutor:</b> ${esc(data.explanation)}<small>AI explanation (Groq) · may contain mistakes; the fact above comes from the quiz data</small></p>`;
+    const text = await askTutor(q, k, 'more');
+    if (!out.isConnected) return;
+    out.innerHTML = `<p class="tutor"><b>More:</b> ${esc(text)}<small>AI explanation (Groq) · may contain mistakes; the fact above comes from the quiz data</small></p>`;
     btn.remove();
   } catch (e) {
     out.innerHTML = '<p class="tutor wait">The tutor is unavailable right now. Try again in a moment.</p>';

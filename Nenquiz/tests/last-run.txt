@@ -83,5 +83,4 @@ PASS | keyboard | explorer: focus kept after changing page | BUTTON « First
 PASS | keyboard | overview: focus kept after removing a filter chip | SELECT f-era
 PASS | keyboard | view A: focus kept after removing a filter chip | SELECT f-era
 PASS | console | no uncaught JavaScript errors | none
-
 81/81 passed
