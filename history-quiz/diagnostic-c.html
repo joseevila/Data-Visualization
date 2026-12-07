@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic C · Date Gaps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/diag.css">
+</head>
+<body>
+<main class="wrap" id="app" aria-busy="true"></main>
+<script type="module">
+import { ERAS, SHORT, DIF, $, fmt, pct, esc, sum, loadData, context, qs, header, filterBar, wireFilters, chips, geographyGate } from '/diag.js';
+
+const TITLE = 'Is the modern lean on hard questions explained by date gaps?';
+const QUESTION = 'View B ruled out fame. The other candidate: hard chronology questions are the ones whose answer is close in time to a rival, and modern events sit close together. Does the modern lean survive once we compare questions with the same date gap?';
+const SRC = 'gumbel_quiz_gold.chronology_gap_mix';
+const BAND = ['200+ years', '50–199 years', '5–49 years'];
+const BCOL = ['var(--d1)', 'var(--d2)', 'var(--d3)'];
+
+const app = $('app');
+const D = await loadData(app);
+if (D) {
+  const c = context();
+  if (geographyGate(app, c, 'c', TITLE, QUESTION, D.snapshot, SRC)) { app.setAttribute('aria-busy', 'false'); } else {
+  app.innerHTML = header(c, 'c', TITLE, QUESTION, D.snapshot, SRC)
+    + filterBar(c) + '<section class="kpis" id="kpis" aria-label="Key figures"></section>'
+    + `<div class="grid2">
+        <section class="card" aria-labelledby="t1"><span class="tag">The mechanism</span><h2 id="t1">How close is the deciding date, at each difficulty?</h2><p class="sub" id="s1"></p><div id="c1"></div></section>
+        <section class="card" aria-labelledby="t2"><span class="tag">The link to periods</span><h2 id="t2"></h2><p class="sub" id="s2"></p><div id="c2"></div></section>
+      </div>
+      <section class="card" aria-labelledby="t3"><span class="tag">The test</span><h2 id="t3"></h2><p class="sub" id="s3"></p><div id="c3"></div></section>
+      <section class="card" aria-labelledby="t5" id="sens"><span class="tag">Sensitivity check</span><h2 id="t5">Does the driver survive without the most crowded modern events?</h2><p class="sub" id="s5"></p><div id="c5"></div></section>
+      <section class="card" aria-labelledby="t4"><span class="tag">Reading the view</span><h2 id="t4">What this shows, and why A and B could not</h2><div id="c4"></div></section>
+      <p class="foot">Same definitions as the overview, A and B: a <b>mention</b> is one event named in one question; <b>period</b> is the era of the event. New here: the <b>deciding gap</b> is the number of years between the right answer and its nearest rival (for "which happened first?", the gap between the two earliest events). The generator (questions.js, chrono()) scores it 0 points at 200+ years, 1 at 50–199, 2 at 5–49, adds 0–2 fame points, and sets the level from the total. Only chronology questions have a gap: they hold 1,599,168 of the 1,599,242 mentions; the other 74 come from century questions (1 event each). Category is History only.</p>`;
+  app.setAttribute('aria-busy', 'false');
+  wireFilters(c, render);
+  render();
+  const focusLvl = new URLSearchParams(location.search).get('focus');
+  if (['1', '2', '3'].includes(focusLvl)) $('c1').querySelector(`[data-d="${focusLvl}"]`)?.focus();
+
+  // m[band][dif][eraIndex] = mentions ; q[band][dif] = questions
+  function cube() {
+    const m = [0, 1, 2].map(() => [0, 0, 0].map(() => [0, 0, 0, 0]));
+    const q = [0, 1, 2].map(() => [0, 0, 0]);
+    for (const [b, d, e, n] of D.gaps) m[b][d - 1][e] = n;
+    for (const [b, d, n] of D.gapQuestions) q[b][d - 1] = n;
+    return { m, q };
+  }
+
+  function render() {
+    chips(c);
+    const { m, q } = cube();
+    const focus = c.era || 'Modern (1800+)', fi = ERAS.indexOf(focus), S = SHORT[focus];
+    const levels = c.dif ? [c.dif] : [1, 2, 3];
+    const lvl = c.dif ? ` (${DIF[c.dif]} questions)` : '';
+    // helpers over the selected levels
+    const mAll = (b, d) => sum(m[b][d - 1], (x) => x);
+    const share = (b, ds) => { const t = sum(ds, (d) => mAll(b, d)); return t ? 100 * sum(ds, (d) => m[b][d - 1][fi]) / t : null; };
+    const qTot = (d) => q[0][d - 1] + q[1][d - 1] + q[2][d - 1];
+    const tightQ = sum(levels, (d) => q[2][d - 1]), allQ = sum(levels, qTot);
+    const overall = (d) => 100 * sum([0, 1, 2], (b) => m[b][d - 1][fi]) / sum([0, 1, 2], (b) => mAll(b, d));
+    const sTight = share(2, levels), sWide = share(0, levels);
+
+    $('kpis').innerHTML = [
+      [pct(tightQ, allQ), 'Questions decided by a gap under 50 years', `${fmt(tightQ)} of ${fmt(allQ)} chronology questions${lvl} · easy ${pct(q[2][0], qTot(1))}, medium ${pct(q[2][1], qTot(2))}, hard ${pct(q[2][2], qTot(3))}`],
+      [sTight == null ? '—' : sTight.toFixed(1) + '%', `${S} share when the gap is under 50 years`, sWide == null ? `no 200+ year questions at this level` : `vs ${sWide.toFixed(1)}% when the gap is 200+ years${lvl}`],
+      [`${(overall(3) - overall(1)) >= 0 ? '+' : ''}${(overall(3) - overall(1)).toFixed(1)} pts`, `${S} share, hard − easy, all gaps mixed`, `${overall(1).toFixed(1)}% easy → ${overall(3).toFixed(1)}% hard (matches view B to one decimal; the 74 century mentions are left out)`],
+      [`${(share(1, [3]) - share(1, [1])) >= 0 ? '+' : ''}${(share(1, [3]) - share(1, [1])).toFixed(1)} pts`, `${S} share, hard − easy, same gap (50–199 years)`, `${share(1, [1]).toFixed(1)}% easy → ${share(1, [3]).toFixed(1)}% hard · the only gap band with all three levels`],
+    ].map(([v, l, d]) => `<article class="kpi"><div class="v">${v}</div><div class="l">${l}</div><div class="c">${d}</div></article>`).join('');
+
+    // Chart 1: gap mix per level (100% stacked, questions)
+    $('s1').textContent = '100% stacked bars · unit: % of chronology questions at that level · denominators on the left · click a level to select it';
+    $('c1').innerHTML = `<div class="legend" aria-hidden="true">${BAND.map((b, i) => `<span><i style="background:${BCOL[i]}"></i>Gap ${b}</span>`).join('')}</div>
+      <div class="rows">${[1, 2, 3].map((d) => { const t = qTot(d); return `<button type="button" class="row${c.dif === d ? ' on' : ''}${c.dif && c.dif !== d ? ' dim' : ''}" data-d="${d}" aria-pressed="${c.dif === d}"
+          aria-label="${esc(`${DIF[d]}: ${BAND.map((b, i) => `gap ${b} ${pct(q[i][d - 1], t)}`).join(', ')} of ${fmt(t)} questions. Press to ${c.dif === d ? 'clear the level' : 'select this level'}.`)}">
+          <span class="name">${DIF[d]}<small>of ${fmt(t)} questions</small></span>
+          <span class="stack" aria-hidden="true">${[0, 1, 2].map((i) => { const v = 100 * q[i][d - 1] / t; return v ? `<span class="${v < 12 ? 'thin' : ''}" style="flex:${v.toFixed(2)};background:${BCOL[i]};color:${i === 2 ? '#fff' : 'var(--ink)'}">${v.toFixed(1)}%</span>` : ''; }).join('')}</span></button>`; }).join('')}</div>
+      <p class="note">Summary: no easy question has a gap under 50 years, while ${pct(q[2][2], qTot(3))} of hard questions do. The rule makes a close date the main route to "hard".</p>`;
+    $('c1').querySelectorAll('.row').forEach((b) => (b.onclick = () => { $('f-dif').value = c.dif === +b.dataset.d ? '' : b.dataset.d; $('f-dif').dispatchEvent(new Event('change')); $('c1').querySelector(`[data-d="${b.dataset.d}"]`)?.focus(); }));
+
+    // Chart 2: focus-period share by gap band (selected levels)
+    $('t2').textContent = `${S} share of mentions, by deciding gap`;
+    $('s2').textContent = `Bars from zero · unit: % of mentions in that gap band${lvl} · denominators shown · population: chronology questions`;
+    const rows2 = [0, 1, 2].map((b) => ({ b, t: sum(levels, (d) => mAll(b, d)), v: share(b, levels) }));
+    $('c2').innerHTML = `<div class="rows">${rows2.map((r) => `<div class="row" role="img" aria-label="${esc(r.v == null ? `Gap ${BAND[r.b]}: no questions${lvl}` : `Gap ${BAND[r.b]}: ${S} ${r.v.toFixed(1)}% of ${fmt(r.t)} mentions`)}">
+          <span class="name">Gap ${BAND[r.b]}<small>${r.t ? `of ${fmt(r.t)} mentions` : 'no questions at this level'}</small></span>
+          <span class="bars"><span class="bar">${r.v == null ? '<span style="width:0"></span><span>—</span>' : `<span style="width:${(0.75 * r.v).toFixed(1)}%;background:${BCOL[r.b]}"></span><span>${r.v.toFixed(1)}%</span>`}</span></span></div>`).join('')}</div>
+      <p class="note">Summary: the closer the deciding dates, the more ${S.toLowerCase()} events appear${sTight != null && sWide != null ? ` (${sWide.toFixed(1)}% at 200+ years → ${sTight.toFixed(1)}% under 50 years)` : ''}. Modern events are packed together (median gap to the nearest other event: 2 years, vs 72.5 for Ancient), so they are the easiest way to build a close call.</p>`;
+
+    // Chart 3: the test — focus share by level, within each gap band
+    $('t3').textContent = `Does the ${S.toLowerCase()} lean survive inside the same gap?`;
+    $('s3').textContent = `Comparison that could contradict the explanation · unit: ${S} share of mentions · rows = gap band, columns = level · "—" = no questions (the rule makes that cell impossible)`;
+    const cell = (b, d) => { const v = share(b, [d]); return v == null ? '<td style="color:var(--muted)">—</td>' : `<td${c.dif === d ? ' style="font-weight:700"' : ''}>${v.toFixed(1)}%<br><small style="color:var(--muted)">${fmt(mAll(b, d))}</small></td>`; };
+    $('c3').innerHTML = `<div class="tablewrap"><table>
+        <thead><tr><th scope="col">Deciding gap</th><th scope="col">Easy</th><th scope="col">Medium</th><th scope="col">Hard</th><th scope="col">Hard − easy (or nearest)</th></tr></thead>
+        <tbody>${[0, 1, 2].map((b) => { const vs = [1, 2, 3].map((d) => share(b, [d])).filter((v) => v != null); const diff = vs[vs.length - 1] - vs[0];
+          return `<tr><td>Gap ${BAND[b]}</td>${[1, 2, 3].map((d) => cell(b, d)).join('')}<td>${vs.length > 1 ? `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} pts` : '—'}</td></tr>`; }).join('')}
+          <tr style="font-weight:700;border-top:2px solid var(--ink2)"><td>All gaps mixed</td>${[1, 2, 3].map((d) => `<td>${overall(d).toFixed(1)}%</td>`).join('')}<td>${(overall(3) - overall(1)) >= 0 ? '+' : ''}${(overall(3) - overall(1)).toFixed(1)} pts</td></tr></tbody>
+      </table></div>
+      <div class="assoc"><b>Result.</b> ${fi === 3
+        ? `Mixed together, the Modern share <b>rises</b> from easy to hard (+${(overall(3) - overall(1)).toFixed(1)} pts). Inside every gap band it <b>falls</b> as the level gets harder. So the rise does not come from hard questions picking modern events at a given gap: it comes from hard questions being mostly close calls (${pct(q[2][2], qTot(3))}), and close calls being mostly modern. The fall inside each band is the fame rule at work: once the gap is fixed, the extra difficulty points come from less famous events, and those are less often modern (7 of 25 tier-3 events).`
+        : `For ${S}, compare the "All gaps mixed" row with the rows above: when the direction inside the bands differs from the mixed row, the mixed figure is driven by the gap mix, not by the level itself.`}</div>`;
+
+    $('c3').insertAdjacentHTML('beforeend', `<p class="drill"><span>Open the records for the 5–49 year gap:</span> ${[2, 3].map((d) => `<a class="btn" href="/detail${qs(c, { view: 'b', from: 'c', seg: c.era ? '' : focus, lvl: c.dif === d ? '' : d, gap: 2 })}">${DIF[d]} · ${share(2, [d]).toFixed(1)}% →</a>`).join(' ')}</p>`);
+
+    // Sensitivity check: remove the crowded modern events, keep every other choice fixed
+    const SN = D.sens;
+    if (SN) {
+      const st = (P) => {
+        const sh = (bs, d) => { let mo = 0, t = 0; for (const b of bs) { mo += P.m[b][d - 1][3]; t += sum(P.m[b][d - 1], (x) => x); } return t ? 100 * mo / t : null; };
+        const nq = (d) => P.q[0][d - 1] + P.q[1][d - 1] + P.q[2][d - 1];
+        return { sh, nq, Q: nq(1) + nq(2) + nq(3), tight: (d) => 100 * P.q[2][d - 1] / nq(d) };
+      };
+      const B = st(SN.before), A = st(SN.after);
+      const f1 = (v) => (v == null ? '—' : v.toFixed(1) + '%');
+      const pts = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} pts`;
+      const falls = (S) => [0, 1, 2].every((b) => { const v = [1, 2, 3].map((d) => S.sh([b], d)).filter((x) => x != null); return v.length < 2 || v[v.length - 1] < v[0]; });
+      const rows = [
+        ['Chronology questions kept', fmt(B.Q), fmt(A.Q), ''],
+        ['Modern share · easy / medium / hard (all gaps mixed)', [1, 2, 3].map((d) => f1(B.sh([0, 1, 2], d))).join(' / '), [1, 2, 3].map((d) => f1(A.sh([0, 1, 2], d))).join(' / '), 'level drops: fewer modern events left'],
+        ['Hard − easy', pts(B.sh([0, 1, 2], 3) - B.sh([0, 1, 2], 1)), pts(A.sh([0, 1, 2], 3) - A.sh([0, 1, 2], 1)), 'smaller in points'],
+        ['Hard ÷ easy (relative lean)', (B.sh([0, 1, 2], 3) / B.sh([0, 1, 2], 1)).toFixed(2) + '×', (A.sh([0, 1, 2], 3) / A.sh([0, 1, 2], 1)).toFixed(2) + '×', 'same size relative to the base'],
+        ['Hard questions with a gap under 50 years', f1(B.tight(3)), f1(A.tight(3)), 'still the main route to hard'],
+        ['Modern share, hard · gap 50–199 → gap 5–49', `${f1(B.sh([1], 3))} → ${f1(B.sh([2], 3))}`, `${f1(A.sh([1], 3))} → ${f1(A.sh([2], 3))}`, 'closer gap still means more modern'],
+        ['Inside every gap band, Modern share falls as level rises?', falls(B) ? 'Yes' : 'No', falls(A) ? 'Yes' : 'No', 'same pattern'],
+        ['Median gap from a modern event to its nearest event', '2 years', '7 years', 'older periods: 12, 16.5 and 72.5 years'],
+      ];
+      $('s5').textContent = `One assumption changed, everything else fixed · removed: the ${SN.removed.length} Modern events that sit 2 years or less from another event (e.g. 1939, 1941, 1944, 1945), and every question that names one · same gap bands, levels and definitions · population: chronology questions`;
+      $('c5').innerHTML = `<div class="tablewrap"><table>
+          <thead><tr><th scope="col">Measure (Modern)</th><th scope="col">Before · all events</th><th scope="col">After · ${SN.removed.length} crowded events removed</th><th scope="col">Reading</th></tr></thead>
+          <tbody>${rows.map(([l, b, a, r]) => `<tr><td>${l}</td><td>${b}</td><td><b>${a}</b></td><td style="color:var(--ink2)">${r}</td></tr>`).join('')}</tbody></table></div>
+        <div class="assoc"><b>Why this check.</b> The explanation rests on modern events being packed together. If a few tight clusters (the world wars, the Cold War) were doing all the work, removing them should make the lean disappear. <b>What happened:</b> the lean shrinks in points (${pts(B.sh([0, 1, 2], 3) - B.sh([0, 1, 2], 1))} → ${pts(A.sh([0, 1, 2], 3) - A.sh([0, 1, 2], 1))}) only because fewer modern events remain; relative to the base it is just as strong, and the pattern is the same: rising when gaps are mixed, falling inside each gap band. The remaining 17 modern events are still the most tightly dated period (7 years apart, vs 12+). <b>Interpretation:</b> the driver holds, with one correction: it is not a few famous clusters, it is that the recent past is densely dated in this fact base. <b>Limit:</b> the "after" sample keeps ${(100 * A.Q / B.Q).toFixed(0)}% of chronology questions, and it is a re-cut of the same bank, not a regenerated one.</div>`;
+    }
+
+    // Reading
+    $('c4').innerHTML = `<p class="note" style="margin-top:4px"><b>Why a third view.</b> A asks how much of the modern share comes from the number of modern events vs their reuse; it has no difficulty mechanism. B shows that the mix changes with difficulty and rules out fame, but it works per <i>event</i>. The deciding gap is a property of a <i>question</i> (which four events were drawn together), so neither view's data (gumbel_quiz_gold.event_mentions) can show it. C uses a new GOLD view, ${SRC}, rebuilt from the 399,792 chronology questions.</p>
+      <p class="note"><b>Answer:</b> ${fi === 3 ? 'yes. The modern lean on hard questions is explained by date gaps: close dates make a question hard, and modern events are the ones with close dates. Inside the same gap, hard questions are actually less modern.' : `see the table: the same split by gap applies to ${S}.`}</p>
+      <div class="assoc"><b>What this is, and is not.</b> Difficulty here is set by a written rule (gap points + fame points), so this view explains the generator, not how hard learners find the questions. Check: recomputing every question's level from its four events and the rule gives the stored level for 399,792 of 399,792 questions. Next evidence needed: real answer rates by gap band, once players' answers are logged.</div>`;
+
+    // Share this finding (email via Resend, one reviewed send)
+    {
+      const url = location.href;
+      const draft = `Hello,
+
+Finding from the Gumbel Quiz history bank (diagnostic C, snapshot ${D.snapshot}):
+
+Observation
+- 61.9% of hard-question mentions (all periods) name an event after 1800, against 50.8% on easy questions (all 1,000,000 questions are synthetic, made by the generator).
+- 82.5% of hard chronology questions have a date gap under 50 years between the answer and its rival.
+
+Possible explanation (not proven)
+- Modern events sit close together in the fact base, so they make questions hard by the written rule. This explains the generator, not how players find the questions. No player answers are logged yet.
+
+Recommendation
+- Keep the bank as it is for now. A first test of equal "most recently / earliest" wording widened the easy-to-hard modern gap from 11.1 to 15.8 points. Finish the combined test before changing anything.
+
+View I was looking at (filters kept in the link):
+${url}
+
+Sent from the quiz dashboard.`;
+      const sec = document.createElement('section');
+      sec.className = 'card'; sec.setAttribute('aria-labelledby', 't6');
+      sec.innerHTML = `<span class="tag">Share</span><h2 id="t6">Email this finding to the question-bank owner</h2>
+        <p class="sub">Edit the subject and message, then review. Nothing is sent until you press “Confirm and send”. The recipient is fixed on the server: Resend’s test sender can only deliver to the account owner.</p>
+        <div id="mf"><label for="msub"><b>Subject</b></label><br><input id="msub" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px;margin:4px 0 10px">
+        <label for="mbody"><b>Message</b></label><br><textarea id="mbody" rows="16" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px;margin-top:4px"></textarea>
+        <p><button id="mrev">Review message</button></p></div>
+        <div id="mrv" hidden></div><p id="mres" role="status" aria-live="polite"></p>`;
+      app.appendChild(sec);
+      $('msub').value = 'History quiz: modern events dominate hard questions';
+      $('mbody').value = draft;
+      let sending = false;
+      $('mrev').onclick = () => {
+        const subj = $('msub').value.trim(), msg = $('mbody').value.trim();
+        if (!subj || !msg) { $('mres').textContent = 'Subject and message are required.'; return; }
+        $('mf').hidden = true; $('mres').textContent = '';
+        $('mrv').hidden = false;
+        $('mrv').innerHTML = `<div class="assoc"><b>Review.</b> To: the permitted recipient set on the server (the Resend account owner) · From: Resend test sender · Subject: <b>${esc(subj)}</b><pre style="white-space:pre-wrap;font:inherit;margin:8px 0">${esc(msg)}</pre></div>
+          <p><button id="mgo">Confirm and send</button> <button id="mno">Cancel</button></p>`;
+        $('mno').onclick = () => { $('mrv').hidden = true; $('mf').hidden = false; $('mres').textContent = 'Cancelled. Nothing was sent.'; };
+        $('mgo').onclick = async () => {
+          if (sending) return; sending = true; $('mgo').disabled = true; $('mno').disabled = true;
+          $('mres').textContent = 'Sending…';
+          try {
+            const r = await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subj, body: msg, confirmed: true }) });
+            const d = await r.json().catch(() => ({}));
+            $('mres').innerHTML = r.ok ? `Sent. Status: ${esc(d.status)} · Message ID: <b>${esc(d.id)}</b>` : `Not sent: ${esc(d.error || r.status)}${d.detail ? ' (' + esc(d.detail) + ')' : ''}. Check the Resend Emails list before retrying.`;
+            if (!r.ok) { sending = false; $('mgo').disabled = false; $('mno').disabled = false; }
+          } catch { $('mres').textContent = 'No answer. Check the Resend Emails list before retrying.'; sending = false; $('mgo').disabled = false; $('mno').disabled = false; }
+        };
+      };
+    }
+  }
+}}
+</script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/diag.css">
+<style>
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0; font-size: 12.5px; color: var(--ink2); }
+  .ro { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--ink); color: var(--ink); background: var(--card); }
+  .ro.seg { background: var(--ink); color: var(--sand); }
+  .ro a { color: inherit; text-decoration: none; font-size: 14px; }
+  .recon { border-left: 3px solid var(--gold); background: #FBF7EF; padding: 8px 12px; font-size: 13px; line-height: 1.5; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
+  .split .card { margin-top: 0; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 8px; }
+  .tools label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); }
+  .tools .grow { flex: 1; min-width: 200px; }
+  input[type=search] { font: inherit; font-size: 14px; padding: 8px 10px; min-height: 40px; border: 1px solid #CFC6B6; border-radius: 8px; width: 100%; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .count { font-size: 13px; font-weight: 700; margin: 4px 0 6px; }
+  table td, table th { text-align: left; vertical-align: top; }
+  td.n, th.n { text-align: right; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: #FBF7EF; }
+  tbody tr[aria-selected=true] td { background: #F1EBDD; }
+  td a.rec { color: var(--ink); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; background: #F1EBDD; padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--ink2); }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .panel { position: sticky; top: 12px; }
+  .panel h2 { outline-offset: 4px; }
+  .panel dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px 10px; margin: 10px 0 0; font-size: 13px; }
+  .panel dt { color: var(--muted); } .panel dd { margin: 0; }
+  .panel ol { margin: 0; padding-left: 18px; }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } .panel { position: static; order: -1; } .panel.idle { display: none; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app" aria-busy="true"></main>
+<script type="module">
+import { ERAS, SHORT, DIF, TIER, $, fmt, pct, esc, sum, yearLabel, centuryLabel, cap, loadData, context, qs, header, geographyGate, mentionsOf } from '/diag.js';
+import { unpack, centuryRecord } from '/records.js';
+
+const app = $('app');
+const D = await loadData(app);
+if (D) await start();
+
+async function start() {
+  const c = context();
+  const P = new URLSearchParams(location.search);
+  const view = P.get('view') === 'b' ? 'b' : 'a';
+  const seg = ERAS.includes(P.get('seg')) ? P.get('seg') : '';
+  const era = seg || c.era;                                   // period predicate
+  const lvl = ['1', '2', '3'].includes(P.get('lvl')) ? +P.get('lvl') : 0;
+  const dif = lvl || c.dif;                                   // difficulty predicate
+  const gapBand = view === 'b' && ['0', '1', '2'].includes(P.get('gap')) ? +P.get('gap') : null;
+  const evFilter = view === 'b' ? P.get('event') : null;
+  const origin = ['a', 'b', 'c'].includes(P.get('from')) ? P.get('from') : view;   // the diagnostic the reader started in
+  const BAND = ['200+ years', '50–199 years', '5–49 years'];
+  const PAGE = view === 'a' ? 25 : 50;
+  const SORTS = view === 'a'
+    ? { 'm-desc': 'Mentions, high → low', 'm-asc': 'Mentions, low → high', 'y-asc': 'Year, oldest first', 'y-desc': 'Year, newest first', tier: 'Fame tier, most famous first', name: 'Event name, A → Z' }
+    : { 'key-asc': 'Question key, A → Z', 'key-desc': 'Question key, Z → A', 'n-desc': 'Matching events, most first', 'gap-asc': 'Deciding gap, closest first', 'gap-desc': 'Deciding gap, widest first' };
+  const state = {
+    q: P.get('q') || '', sort: SORTS[P.get('sort')] ? P.get('sort') : Object.keys(SORTS)[0],
+    page: Math.max(1, parseInt(P.get('page'), 10) || 1), id: P.get('id') || '', n: ['1', '2', '3', '4'].includes(P.get('n')) ? +P.get('n') : 0,
+  };
+
+  const back = `/diagnostic-${origin}${qs(c, { focus: origin === 'a' ? era : (dif || '') })}`;
+  const backName = 'Diagnostic ' + origin.toUpperCase();
+  const url = (extra = {}) => {
+    const keep = { view, from: origin === view ? '' : origin, seg, lvl: lvl || '', gap: gapBand ?? '', event: evFilter || '', q: state.q, sort: state.sort === Object.keys(SORTS)[0] ? '' : state.sort, page: state.page > 1 ? state.page : '', n: state.n || '', id: state.id, ...extra };
+    return '/detail' + qs(c, keep);
+  };
+
+  const eventBad = evFilter && !D.by[evFilter];
+  const title = view === 'a'
+    ? `Records: ${era ? SHORT[era] + ' ' : ''}events${dif ? ' at ' + DIF[dif] : ''}`
+    : evFilter && D.by[evFilter] ? `Records: ${dif ? DIF[dif] + ' ' : ''}questions naming ${D.by[evFilter].desc}`
+      : `Records: ${dif ? DIF[dif] + ' ' : ''}questions${era ? ' with a ' + SHORT[era] + ' event' : ' that name events'}`;
+  const question = view === 'a' ? 'One row per event. The rows add up to the numerator of the diagnostic figure.' : 'One row per question. The events they name add up to the numerator of the diagnostic figure.';
+  document.title = title.replace('Records: ', 'Records · ');
+  const SRC = view === 'a' ? 'gumbel_quiz_gold.event_mentions' : 'question bank extract (records/)';
+  if (geographyGate(app, c, view, title, question, D.snapshot, SRC)) { app.setAttribute('aria-busy', 'false'); return; }
+
+  // ── load records ──
+  let rows, recon, evIndex, ladder = '';
+  const eraIdx = era ? ERAS.indexOf(era) : -1;
+  if (view === 'a') {
+    const list = D.events.filter((e) => !era || e.era === era);
+    const ranked = [...list].sort((a, b) => mentionsOf(b, dif) - mentionsOf(a, dif));
+    rows = ranked.map((e, i) => ({ id: e.id, e, m: mentionsOf(e, dif), rank: i + 1 }));
+    const num = sum(rows, (r) => r.m), den = sum(D.events, (e) => mentionsOf(e, dif));
+    const expected = sum(D.events.filter((e) => !era || e.era === era), (e) => mentionsOf(e, dif));
+    recon = `<b>${fmt(rows.length)} records</b> · Σ mentions = <b>${fmt(num)}</b> ${num === expected ? '✓' : '✗'} · ÷ ${fmt(den)} ${dif ? DIF[dif] + ' ' : ''}mentions = <b>${pct(num, den)}</b>`;
+  } else {
+    app.innerHTML = '<div class="status" role="status"><h2>Loading question records…</h2><p class="sub">Up to 1.6 MB, read once.</p></div>';
+    try {
+      const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status} for ${u}`); return r; };
+      const index = await (await get('/records/index.json')).json();
+      evIndex = index.events.map((id) => D.by[id]);
+      const raw = [];
+      for (const d of dif ? [dif] : [1, 2, 3]) {
+        for (const v of new Uint32Array(await (await get(`/records/chrono-${d}.bin`)).arrayBuffer())) raw.push([v, d]);
+      }
+      for (const [id, d, options] of index.century) if (!dif || d === dif) raw.push([null, d, id, options]);
+      let den = 0, num = 0, none = 0, total = 0;
+      rows = [];
+      const parts = [0, 1, 2, 3].map(() => ({ all: 0, q: 0, num: 0, den: 0 }));   // gap bands 0–2, 3 = century
+      const keys = new Set();
+      for (const [v, d, id, options] of raw) {
+        const rec = v === null ? centuryRecord(D.by[id], options) : unpack(v, evIndex);
+        let n = 0; for (const e of rec.items) if (!era || e.era === era) n++;
+        den += rec.items.length; num += n; total++; if (!n) none++;
+        const band = rec.gap === null ? null : rec.gap >= 200 ? 0 : rec.gap >= 50 ? 1 : 2;
+        const part = parts[band === null ? 3 : band];
+        part.all++; part.den += rec.items.length; part.num += n; if (n) part.q++; keys.add(rec.key);
+        if (!n) continue;
+        if (evFilter && !rec.items.some((e) => e.id === evFilter)) continue;
+        if (gapBand !== null && band !== gapBand) continue;
+        rows.push({ id: rec.key, key: rec.key, type: rec.type, d, n, size: rec.items.length, gap: rec.gap, rec });
+      }
+      rows.sort((a, b) => (a.key < b.key ? -1 : 1));
+      const got = sum(rows, (r) => r.n);
+      if (evFilter) {
+        const e = D.by[evFilter];
+        const expected = e && (!era || e.era === era) ? mentionsOf(e, dif) : 0;
+        recon = `<b>${fmt(rows.length)} records</b> naming this event · expected ${fmt(expected)} mentions from event_mentions ${rows.length === expected || gapBand !== null ? '✓' : '✗'}`;
+      } else if (gapBand !== null) {
+        const expected = sum(D.gaps.filter(([b, d, e]) => b === gapBand && (!dif || d === dif) && (!era || e === eraIdx)), (x) => x[3]);
+        const bandAll = parts[gapBand].den;                                     // from the records themselves
+        const bandExp = sum(D.gaps.filter(([b, d]) => b === gapBand && (!dif || d === dif)), (x) => x[3]);
+        recon = `<b>${fmt(rows.length)} records</b> · Σ ${era ? SHORT[era] : 'event'} mentions = <b>${fmt(got)}</b> ${got === expected ? '✓' : '✗'} · ÷ ${fmt(bandAll)} mentions in this gap band ${bandAll === bandExp ? '✓' : '✗'} = <b>${pct(got, bandAll)}</b>`;
+      } else {
+        const expected = sum(D.events.filter((e) => !era || e.era === era), (e) => mentionsOf(e, dif));
+        const expDen = sum(D.events, (e) => mentionsOf(e, dif));
+        recon = era
+          ? `<b>${fmt(rows.length)} records</b> · Σ ${SHORT[era]} events = <b>${fmt(num)}</b> ${num === expected ? '✓' : '✗'} · ÷ ${fmt(den)} events named in ${fmt(total)} questions ${den === expDen ? '✓' : '✗'} = <b>${pct(num, den)}</b> · ${fmt(none)} questions with no ${SHORT[era]} event are in the denominator only`
+          : `<b>${fmt(rows.length)} records</b> · ${fmt(den)} events named in them, expected ${fmt(expDen)} from event_mentions ${den === expDen ? '✓' : '✗'}. Choose a period to see its share.`;
+      }
+      // Reconcile to the headline: every record at this level, split into parts that do not overlap
+      if (era && !evFilter) {
+        const ov = await (await get('/overview-data.json')).json();
+        const t = ov.timeline.filter((r) => !dif || r[2] === dif);
+        const ovNum = sum(t.filter((r) => r[1] === era), (r) => r[4]), ovDen = sum(t, (r) => r[4]);
+        const tot = { all: sum(parts, (x) => x.all), q: sum(parts, (x) => x.q), num: sum(parts, (x) => x.num), den: sum(parts, (x) => x.den) };
+        const pts = (v) => (100 * v / tot.den).toFixed(2);
+        const names = ['Chronology · gap 200+ years', 'Chronology · gap 50–199 years', 'Chronology · gap 5–49 years', 'Century questions (no gap)'];
+        const line = (label, x, cls = '') => `<tr${cls}><td>${label}</td><td class="n">${fmt(x.all)}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmt(x.num)}</td><td class="n">${fmt(x.den)}</td><td class="n">${x.den ? pct(x.num, x.den) : '—'}</td><td class="n">${pts(x.num)}</td></tr>`;
+        const diff = (a, b) => (a - b === 0 ? '0 ✓' : fmt(a - b) + ' ✗');
+        ladder = `<section class="card" id="ladder" aria-labelledby="lt" style="margin-top:12px"><span class="tag">Reconciliation · calculated from all ${fmt(tot.all)} records, not the visible page</span><h2 id="lt">From these records back to the headline ${pct(ovNum, ovDen)}</h2>
+          <div class="tablewrap"><table><thead><tr><th scope="col">Part (no question is in two)</th><th scope="col" class="n">Questions</th><th scope="col" class="n">With a ${SHORT[era]} event</th><th scope="col" class="n">Numerator</th><th scope="col" class="n">Denominator</th><th scope="col" class="n">Rate in part</th><th scope="col" class="n">Points of headline</th></tr></thead>
+          <tbody>${parts.map((x, i) => line(names[i], x, i === gapBand ? ' aria-selected="true" style="font-weight:700"' : '')).join('')}${line('All records', tot, ' style="font-weight:700;border-top:2px solid var(--ink2)"')}</tbody></table></div>
+          <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th scope="col">Compared with the overview's own snapshot</th><th scope="col" class="n">Overview</th><th scope="col" class="n">From records</th><th scope="col" class="n">Difference</th></tr></thead>
+          <tbody><tr><td>Numerator (${SHORT[era]} mentions)</td><td class="n">${fmt(ovNum)}</td><td class="n">${fmt(tot.num)}</td><td class="n">${diff(tot.num, ovNum)}</td></tr>
+          <tr><td>Denominator (all mentions)</td><td class="n">${fmt(ovDen)}</td><td class="n">${fmt(tot.den)}</td><td class="n">${diff(tot.den, ovDen)}</td></tr>
+          <tr><td>Rate = numerator ÷ denominator</td><td class="n">${pct(ovNum, ovDen)}</td><td class="n">${pct(tot.num, tot.den)}</td><td class="n">${(100 * tot.num / tot.den - 100 * ovNum / ovDen).toFixed(4)} pts</td></tr>
+          <tr><td>Duplicate question keys</td><td class="n">—</td><td class="n">${fmt(tot.all - keys.size)}</td><td class="n">${tot.all === keys.size ? '0 ✓' : '✗'}</td></tr></tbody></table></div>
+          <p class="note">Rates of the parts are <b>not</b> added or averaged. Only the points of headline add up, because they share one denominator (${fmt(tot.den)}).</p></section>`;
+      }
+    } catch (e) {
+      app.innerHTML = `<div class="status" role="alert"><h2>The records could not be loaded</h2><p class="sub">${esc(e.message)}. No rows or totals are shown.</p><button type="button" onclick="location.reload()">Try again</button> <a href="${back}">← Back to ${backName}</a></div>`;
+      app.setAttribute('aria-busy', 'false');
+      return;
+    }
+  }
+
+  // ── shell (rendered once, so typing keeps focus) ──
+  const chip = (text, cls = '', href = '', label = '') => `<span class="ro ${cls}">${esc(text)}${href ? ` <a href="${href}" aria-label="${esc(label)}">×</a>` : ''}</span>`;
+  const without = (extra) => url({ id: '', page: '', ...extra });
+  app.innerHTML = header(c, origin, title, question, D.snapshot, SRC)
+    + `<nav class="crumbs" aria-label="Record path" style="margin-top:12px"><a href="/overview${qs(c)}">Overview</a> › <a href="${back}">${backName}</a> › Records · <a href="${back}" id="back-view">← Back to ${backName} (same filters)</a></nav>
+    <div class="chips" aria-label="Inherited filters"><span>Inherited (read-only):</span>
+      ${chip('Period: ' + (c.era || 'All periods'))}${chip('Difficulty: ' + (c.dif ? DIF[c.dif] : 'All levels'))}${chip('Category: History (local)')}
+      ${seg ? chip('Selected segment: ' + seg, 'seg') : ''}${lvl ? chip('Selected level: ' + DIF[lvl], 'seg') : ''}
+      ${gapBand !== null ? chip('Deciding gap: ' + BAND[gapBand], 'seg', without({ gap: '' }), 'Remove the gap filter') : ''}
+      ${evFilter ? chip('Event: ' + evFilter, 'seg', without({ event: '' }), 'Remove the event filter') : ''}
+    </div>
+    <div class="recon" id="recon">${recon}</div>
+    ${ladder}
+    ${eventBad ? `<div class="empty-state" role="alert" style="margin-top:12px"><b>Unknown event ID</b> <code>${esc(evFilter)}</code>. No event in the bank has this identifier. <a href="${without({ event: '' })}">Remove the event filter</a></div>` : ''}
+    <div class="split">
+      <section class="card" aria-label="Record table">
+        <div class="tools">
+          <label class="grow">Search ${view === 'a' ? 'event name, ID or year' : 'question key, text, event or year'}<input type="search" id="q" value="${esc(state.q)}" placeholder="${view === 'a' ? 'e.g. war, sputnik, 1969' : 'e.g. sputnik, century, 1969'}" autocomplete="off"></label>
+          <label>Sort<select id="sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          ${view === 'b' ? `<label>Matching events<select id="n"><option value="">Any number</option>${[1, 2, 3, 4].map((n) => `<option ${state.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+        </div>
+        <div class="count" id="count" role="status" aria-live="polite"></div>
+        <div id="table"></div>
+      </section>
+      <aside class="card panel" id="panel" aria-label="${view === 'a' ? 'Event' : 'Question'} record"></aside>
+    </div>
+    <p class="foot">A <b>mention</b> is one event named in one question. ${view === 'a' ? 'Mentions are counts of questions.' : 'The deciding gap is the number of years between the correct event and its nearest rival; century questions have none. The records are a static extract of the 399,866 history questions that name events (the 25 curated history questions name none).'} Years are the event dates in the quiz fact base ("c." = approximate, BC = before year 1). Questions are synthetic.</p>`;
+  app.setAttribute('aria-busy', 'false');
+
+  // ── search text ──
+  const evText = new Map(D.events.map((e) => [e.id, `${e.id} ${e.desc} ${yearLabel(e.year, e.approx)}`.toLowerCase().replace(/’/g, "'")]));
+  function filtered() {
+    const q = state.q.trim().toLowerCase().replace(/’/g, "'");
+    let out = rows;
+    if (view === 'b' && state.n) out = out.filter((r) => r.n === state.n);
+    if (q) {
+      if (view === 'a') out = out.filter((r) => evText.get(r.id).includes(q));
+      else {
+        const hit = new Set(D.events.filter((e) => evText.get(e.id).includes(q)).map((e) => e.id));
+        out = out.filter((r) => r.rec.items.some((e) => hit.has(e.id)) || r.key.includes(q) || r.rec.question.toLowerCase().replace(/’/g, "'").includes(q) || r.rec.answerText.toLowerCase().includes(q));
+      }
+    }
+    const by = {
+      'm-desc': (a, b) => b.m - a.m, 'm-asc': (a, b) => a.m - b.m, 'y-asc': (a, b) => a.e.year - b.e.year, 'y-desc': (a, b) => b.e.year - a.e.year,
+      tier: (a, b) => a.e.tier - b.e.tier || b.m - a.m, name: (a, b) => a.e.desc.localeCompare(b.e.desc),
+      'key-desc': (a, b) => (a.key < b.key ? 1 : -1), 'n-desc': (a, b) => b.n - a.n,
+      'gap-asc': (a, b) => (a.gap ?? 1e9) - (b.gap ?? 1e9), 'gap-desc': (a, b) => (b.gap ?? -1) - (a.gap ?? -1),
+    }[state.sort];
+    return by ? [...out].sort(by) : out;
+  }
+
+  const selTotal = view === 'a' ? sum(rows, (r) => r.m) : 0;
+  function table() {
+    const list = filtered();
+    const pages = Math.max(1, Math.ceil(list.length / PAGE));
+    state.page = Math.min(state.page, pages);
+    const from = (state.page - 1) * PAGE, slice = list.slice(from, from + PAGE);
+    const narrowed = state.q.trim() || state.n;
+    $('count').textContent = narrowed ? `${fmt(list.length)} of ${fmt(rows.length)} records match${view === 'a' ? ` · Σ ${fmt(sum(list, (r) => r.m))} mentions` : ` · Σ ${fmt(sum(list, (r) => r.n))} matching events`}` : `${fmt(list.length)} records`;
+    if (!list.length) {
+      $('table').innerHTML = `<div class="empty-state">${narrowed
+        ? `<b>No records match ${state.q.trim() ? `“${esc(state.q.trim())}”` : 'this filter'}.</b><br>The inherited selection still has ${fmt(rows.length)} records.<div style="margin-top:12px"><button type="button" id="clear">Clear search and filter</button></div>`
+        : `<b>No records in this selection.</b><br><a href="${back}">← Back to ${backName}</a>`}</div>`;
+      if ($('clear')) $('clear').onclick = () => { state.q = ''; state.n = 0; state.page = 1; $('q').value = ''; if ($('n')) $('n').value = ''; sync(); table(); $('q').focus(); };
+      return;
+    }
+    const link = (r, html) => `<a class="rec" href="${url({ id: r.id })}" data-id="${esc(r.id)}">${html}</a>`;
+    const body = view === 'a'
+      ? slice.map((r) => `<tr data-id="${esc(r.id)}" aria-selected="${r.id === state.id}"><td class="n">${r.rank}</td><td>${link(r, esc(cap(r.e.desc)))}<br><code>${esc(r.id)}</code></td><td class="n">${yearLabel(r.e.year, r.e.approx)}</td><td class="n">${r.e.tier}</td><td class="n">${fmt(r.m)}</td><td class="n">${pct(r.m, selTotal)}</td></tr>`).join('')
+      : slice.map((r) => `<tr data-id="${esc(r.id)}" aria-selected="${r.id === state.id}"><td>${link(r, `<code>${esc(r.key.replace(/,/g, ',​'))}</code>`)}</td><td>${r.rec.type}<br><small>${DIF[r.d]}</small></td><td>${esc(r.rec.answerText)}</td><td class="n">${r.n} of ${r.size}</td><td class="n">${r.gap === null ? '—' : r.gap + ' yrs'}</td></tr>`).join('');
+    const head = view === 'a'
+      ? '<th scope="col" class="n">Rank</th><th scope="col">Event · event_id</th><th scope="col" class="n">Year</th><th scope="col" class="n">Fame tier</th><th scope="col" class="n">Mentions (questions)</th><th scope="col" class="n">% of selection</th>'
+      : `<th scope="col">question_key</th><th scope="col">Type · level</th><th scope="col">Correct answer</th><th scope="col" class="n">${era ? SHORT[era] : ''} events</th><th scope="col" class="n">Deciding gap</th>`;
+    $('table').innerHTML = `<div class="tablewrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+      <nav class="pager" aria-label="Pages"><span>Showing ${fmt(from + 1)}–${fmt(from + slice.length)} of ${fmt(list.length)} · ${PAGE} per page</span>
+      <span><button type="button" data-p="1" ${state.page === 1 ? 'disabled' : ''}>« First</button> <button type="button" data-p="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>‹ Prev</button> Page ${fmt(state.page)} of ${fmt(pages)} <button type="button" data-p="${state.page + 1}" ${state.page === pages ? 'disabled' : ''}>Next ›</button> <button type="button" data-p="${pages}" ${state.page === pages ? 'disabled' : ''}>Last »</button></span></nav>`;
+    $('table').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { const label = b.textContent; state.page = +b.dataset.p; sync(); table(); const all = [...$('table').querySelectorAll('[data-p]')]; (all.find((x) => x.textContent === label && !x.disabled) || all.find((x) => !x.disabled))?.focus(); }));
+    $('table').querySelectorAll('tbody tr').forEach((tr) => (tr.onclick = (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); open(tr.dataset.id); }));
+  }
+
+  // ── record panel ──
+  function findAnywhere(key) {
+    return rows.find((r) => r.id === key);
+  }
+  async function outsideSelection(key) {
+    // Is it a real record that the current filters exclude?
+    if (view === 'a') return D.by[key] ? { desc: cap(D.by[key].desc), where: D.by[key].era } : null;
+    const index = await (await fetch('/records/index.json')).json();
+    const m = /^cent:(.+)$/.exec(key);
+    if (m) { const hit = index.century.find(([id]) => id === m[1]); return hit ? { desc: `Century question about ${D.by[m[1]].desc}`, where: DIF[hit[1]] } : null; }
+    if (!/^chrono:(first|last):[a-z0-9,]+$/.test(key)) return null;
+    for (const d of [1, 2, 3]) {
+      for (const v of new Uint32Array(await (await fetch(`/records/chrono-${d}.bin`)).arrayBuffer())) {
+        const rec = unpack(v, evIndex);
+        if (rec.key === key) return { desc: rec.question, where: `${DIF[d]} · ${rec.items.map((e) => SHORT[e.era]).join(', ')}` };
+      }
+    }
+    return null;
+  }
+  async function panel() {
+    const box = $('panel'), id = state.id;
+    box.classList.toggle('idle', !id);
+    if (!id) { box.innerHTML = `<span class="tag">Record panel</span><h2>No record selected</h2><p class="sub">Choose a row (click, or Tab to it and press Enter). The panel shows every field behind it.</p>`; return; }
+    const close = '<button type="button" id="close" style="float:right">Close ✕</button>';
+    const r = findAnywhere(id);
+    if (!r) {
+      box.innerHTML = `${close}<span class="tag">Record panel</span><h2 tabindex="-1" id="pt">Looking up record…</h2>`;
+      $('close').onclick = () => open('');
+      const other = await outsideSelection(id);
+      if (state.id !== id) return;
+      box.innerHTML = `${close}<span class="tag">Record panel</span><div role="alert"><h2 tabindex="-1" id="pt">${other ? 'Record is outside this selection' : 'Unknown record ID'}</h2><p class="sub"><code>${esc(id)}</code></p>
+        <p class="note">${other ? `It exists (${esc(other.desc)} · ${esc(other.where)}) but the inherited filters exclude it, so it is not counted in the figure above.` : `No ${view === 'a' ? 'event' : 'question'} in the bank has this identifier. Nothing is shown rather than a guessed record.`}</p>
+        <p class="note"><button type="button" id="close2">Back to the ${fmt(rows.length)} records</button> <a href="${back}">← ${backName}</a></p></div>`;
+      $('close').onclick = $('close2').onclick = () => open('');
+      return;
+    }
+    if (view === 'a') {
+      const e = r.e, total = mentionsOf(e, 0), rankAll = [...D.events].sort((a, b) => mentionsOf(b, 0) - mentionsOf(a, 0)).indexOf(e) + 1;
+      const levelAll = sum(D.events, (x) => mentionsOf(x, dif));
+      box.innerHTML = `${close}<span class="tag">Event record</span><h2 tabindex="-1" id="pt">${esc(cap(e.desc))}</h2>
+        <dl><dt>event_id</dt><dd><code>${esc(e.id)}</code></dd><dt>Year</dt><dd>${yearLabel(e.year, e.approx)} (${e.approx ? 'approximate' : 'as recorded'})</dd><dt>Century</dt><dd>${centuryLabel(e.cent)}</dd><dt>Period</dt><dd>${esc(e.era)}</dd><dt>Fame tier</dt><dd>${TIER[e.tier]}</dd>
+        <dt>Mentions</dt><dd>${[1, 2, 3].map((d) => (d === dif ? `<b>${DIF[d]} ${fmt(e.m[d - 1])}</b>` : `${DIF[d]} ${fmt(e.m[d - 1])}`)).join(' · ')} questions</dd>
+        <dt>All levels</dt><dd>${fmt(total)} questions · rank ${rankAll} of ${D.events.length}</dd>
+        <dt>Share</dt><dd>${pct(r.m, selTotal)} of this selection · ${pct(r.m, levelAll)} of ${dif ? 'all ' + DIF[dif] : 'all'} mentions</dd>
+        <dt>Source</dt><dd>No citation is stored for events in the fact base.</dd></dl>
+        <p class="note"><a href="/detail${qs(c, { view: 'b', from: origin, seg, lvl: lvl || '', event: e.id })}">See the ${fmt(r.m)} ${dif ? DIF[dif] + ' ' : ''}questions that name it →</a></p>`;
+    } else {
+      const rec = r.rec, band = r.gap === null ? null : r.gap >= 200 ? 0 : r.gap >= 50 ? 1 : 2;
+      let level = `${DIF[r.d]} (stored)`;
+      if (rec.type === 'chronology') {
+        const t = sum(rec.items, (e) => e.tier) / 4, fame = t <= 1.5 ? 0 : t <= 2.25 ? 1 : 2, pts = band + fame, calc = pts <= 1 ? 1 : pts === 2 ? 2 : 3;
+        level += ` · recomputed ${DIF[calc]} ${calc === r.d ? '✓' : '✗'}<br><small>${band} gap points + ${fame} fame points (average tier ${t})</small>`;
+      }
+      box.innerHTML = `${close}<span class="tag">Question record</span><h2 tabindex="-1" id="pt">${esc(rec.question)}</h2>
+        <dl><dt>question_key</dt><dd><code>${esc(r.key)}</code></dd><dt>Type · level</dt><dd>${rec.type} · ${level}</dd>
+        <dt>Options</dt><dd><ol type="A">${rec.options.map((o) => `<li>${o === rec.answerText ? `<b>${esc(o)}</b> ✓ correct` : esc(o)}</li>`).join('')}</ol></dd>
+        <dt>Events named</dt><dd><ol>${rec.byYear.map((e) => `<li><a href="/detail${qs(c, { view: 'a', from: origin, seg: e.era !== c.era ? e.era : '', lvl: lvl || '', id: e.id })}">${esc(cap(e.desc))}</a> · ${yearLabel(e.year, e.approx)} · ${SHORT[e.era]}${era && e.era === era ? ' <b>(counts)</b>' : ''}</li>`).join('')}</ol></dd>
+        <dt>Adds to figure</dt><dd>${r.n} to the numerator · ${r.size} to the denominator</dd>
+        <dt>Deciding gap</dt><dd>${r.gap === null ? '— (century question)' : `${r.gap} years · band ${BAND[band]}`}</dd>
+        <dt>Fact shown</dt><dd>${esc(rec.fact)}</dd></dl>`;
+    }
+    $('close').onclick = () => open('');
+  }
+
+  const sync = () => { try { history.replaceState(null, '', url()); } catch (e) { /* preview */ } };
+  async function open(id) {
+    const previous = state.id;
+    state.id = id; sync();
+    $('table').querySelectorAll('tbody tr').forEach((tr) => tr.setAttribute('aria-selected', tr.dataset.id === id));
+    await panel();
+    if (id) { $('pt')?.focus(); if (matchMedia('(max-width: 900px)').matches) $('panel').scrollIntoView(); }
+    else if (previous) [...$('table').querySelectorAll('a.rec')].find((a) => a.dataset.id === previous)?.focus();
+  }
+  let timer;
+  $('q').oninput = () => { clearTimeout(timer); timer = setTimeout(() => { state.q = $('q').value; state.page = 1; sync(); table(); }, 200); };
+  $('sort').onchange = () => { state.sort = $('sort').value; state.page = 1; sync(); table(); };
+  if ($('n')) $('n').onchange = () => { state.n = +$('n').value || 0; state.page = 1; sync(); table(); };
+  addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && state.id && ev.target.id !== 'q') open(''); });
+  table();
+  panel();
+}
+</script>
+</body>
+</html>

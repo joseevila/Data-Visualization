@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions · Gumbel Quiz</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/diag.css">
+</head>
+<body>
+<main class="wrap">
+  <nav class="crumbs"><a href="/overview">← Overview</a> · Level 3 decision</nav>
+  <h1>What should change in the question bank?</h1>
+  <p class="question">For the question-bank owner. Based on synthetic data (snapshot 4 Dec 2026), so this says nothing about real history or real players.</p>
+  <section class="card"><span class="tag">Current call</span><h2>Do not change the bank yet</h2>
+    <p class="sub">The first fix tried (equal "first" and "most recently" wording) met its own rules but widened the Modern difference between easy and hard from 11.1 to 15.8 points. Next: find a rule that fixes both.</p></section>
+  <section class="card"><span class="tag">Ranked actions</span><h2>Three findings, three actions</h2>
+    <p class="sub">Priority and confidence are judgements, not measurements.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Ranked actions"><table>
+      <thead><tr><th scope="col">Priority</th><th scope="col">Observed fact</th><th scope="col">Possible explanation (untested)</th><th scope="col">Action</th><th scope="col">Confidence</th><th scope="col">Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>"Most recently" wording: 18.0% of easy, 73.0% of hard chronology questions</td><td>Filtering by difficulty creates the skew</td><td>Balance wording per level, but only together with action 2</td><td>High in the fact, low in the fix on its own</td><td><a href="/detail?view=b&amp;difficulty=3&amp;q=chrono%3Alast">Hard records</a> · <a href="/detail?view=b&amp;difficulty=1&amp;q=chrono%3Alast">Easy records</a></td></tr>
+        <tr><td>2</td><td>Modern share: 50.8% easy, 61.9% hard (+11.1 points)</td><td>Close modern dates push modern events into hard</td><td>Balance periods per level</td><td>Medium</td><td><a href="/diagnostic-c?era=Modern+%281800%2B%29&amp;difficulty=3">Date gaps</a></td></tr>
+        <tr><td>3</td><td>Modern: 56.8% of 1,599,242 mentions; 41 of 82 events</td><td>The event list leans recent</td><td>Agree a target period mix first</td><td>Low that it is a problem</td><td><a href="/overview">Overview</a></td></tr>
+      </tbody></table></div></section>
+  <section class="card"><span class="tag">Tests on a copy of the bank · one random seed</span><h2>What testing showed</h2>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Test results"><table>
+      <thead><tr><th scope="col">Measure (wording test)</th><th scope="col" class="n">Before</th><th scope="col" class="n">After</th></tr></thead>
+      <tbody>
+        <tr><td>"Most recently" share, easy / medium / hard</td><td class="n">18.0 / 56.0 / 73.0%</td><td class="n">50.0 / 50.0 / 50.0%</td></tr>
+        <tr><td>Modern share, easy</td><td class="n">50.8%</td><td class="n">45.4%</td></tr>
+        <tr><td>Modern share, hard</td><td class="n">61.9%</td><td class="n">61.2%</td></tr>
+        <tr><td>Chronology questions per level</td><td class="n">133,264</td><td class="n">133,264</td></tr>
+      </tbody></table></div>
+    <p class="note">Combined test (wording plus the same Modern mix at every level): the strict version failed, building 390,633 of 399,792 chronology questions. A looser second attempt was stopped before it gave results.</p></section>
+  <section class="card"><span class="tag">Next step</span><h2>Finish the combined test</h2>
+    <p class="sub">Owner: question-bank owner. Proposed by 12 Dec 2026. Success: "most recently" between 45% and 55% at every level. Guardrails: 133,264 chronology questions per level, no duplicates, no wrong answers, gaps of at least 5 years, Modern hard-minus-easy not above 11.1 points. Evidence still missing: real player answers and response times.</p></section>
+  <section class="card" aria-labelledby="tg"><span class="tag">Live target · Supabase</span><h2 id="tg">“Most recently” target per level</h2>
+    <p class="sub">Read from the database each time this page loads (table gumbel_quiz.bank_target, through a server function). Measured values come from the 4 Dec 2026 snapshot of the 1,000,000 synthetic questions.</p>
+    <div id="tgt" role="status">Loading…</div></section>
+<section class="card" aria-labelledby="ed"><span class="tag">Change a target · practice scenario</span><h2 id="ed">Edit one target, review, then save</h2>
+  <p class="sub">The change is written to Supabase only after you review it and press “Confirm and save”. The save is refused if someone else changed the same target after you loaded this page (revision check), if the value is outside 0–100, or if the passcode is wrong.</p>
+  <div id="edf">
+    <label for="elv"><b>Level</b></label> <select id="elv"><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select>
+    <label for="enew" style="margin-left:12px"><b>New target (%)</b></label> <input id="enew" type="number" min="0" max="100" step="0.5" style="width:90px">
+    <p><label for="erea"><b>Reason</b></label><br><textarea id="erea" rows="3" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"></textarea></p>
+    <p><label for="epw"><b>Edit passcode</b></label> <input id="epw" type="password" autocomplete="off" style="width:180px"> <button id="erev" type="button">Review change</button></p>
+  </div>
+  <div id="erv" hidden></div><p id="eres" role="status" aria-live="polite"></p></section>
+<script type="module">
+const M = { 1: 18.0, 2: 56.0, 3: 73.0 }, L = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+const box = document.getElementById('tgt'), $ = (i) => document.getElementById(i);
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let targets = [];
+const sg = (x) => (x > 0 ? '+' : '') + x.toFixed(1);
+async function load() {
+  try {
+    const r = await fetch('/api/targets'); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    targets = d.targets;
+    box.innerHTML = '<div class="tablewrap"><table><thead><tr><th scope="col">Level</th><th scope="col">Measured now</th><th scope="col">Target (live)</th><th scope="col">Gap (measured − target)</th><th scope="col">Revision</th><th scope="col">Last updated (UTC)</th></tr></thead><tbody>' +
+      targets.map((t) => `<tr><td>${L[t.level]}</td><td>${M[t.level].toFixed(1)}%</td><td><b>${Number(t.target_pct).toFixed(1)}%</b></td><td>${sg(M[t.level] - t.target_pct)} pts</td><td>${t.revision}</td><td>${esc(t.updated_at.slice(0, 16).replace('T', ' '))}</td></tr>`).join('') + '</tbody></table></div>';
+  } catch (e) { box.textContent = 'Targets could not be read (' + e.message + ').'; }
+}
+await load();
+$('elv').value = '1'; $('enew').value = '45';
+$('erea').value = 'Synthetic practice scenario: the combined test on a copy of the bank could not reach 50% "most recently" on easy without repeating questions (needed 57,473 of 66,632), so use 45%, the bottom of the 45–55% success band in the decision memo.';
+$('erev').onclick = () => {
+  const lv = Number($('elv').value), nv = Number($('enew').value), reason = $('erea').value.trim();
+  const t = targets.find((x) => x.level === lv);
+  if (!t) { $('eres').textContent = 'Targets are not loaded.'; return; }
+  if (!Number.isFinite(nv) || nv < 0 || nv > 100 || $('enew').value === '') { $('eres').textContent = 'The new target must be a number from 0 to 100.'; return; }
+  if (nv === Number(t.target_pct)) { $('eres').textContent = 'The new value equals the current value.'; return; }
+  if (reason.length < 15) { $('eres').textContent = 'Give a reason of at least 15 characters.'; return; }
+  if (!$('epw').value) { $('eres').textContent = 'Enter the edit passcode.'; return; }
+  $('eres').textContent = ''; $('edf').hidden = true; $('erv').hidden = false;
+  const oldGap = M[lv] - t.target_pct, newGap = M[lv] - nv;
+  $('erv').innerHTML = `<div class="assoc"><b>Review.</b><br>
+    Record: gumbel_quiz.bank_target · level ${lv} (${L[lv]}) · revision ${t.revision}<br>
+    Field: target share of “most recently” questions (%)<br>
+    Old → new: <b>${Number(t.target_pct).toFixed(1)}% → ${nv.toFixed(1)}%</b><br>
+    Reason: ${esc(reason)}<br>
+    <b>Should change:</b> this row’s target (${Number(t.target_pct).toFixed(1)} → ${nv.toFixed(1)}), its gap on this page (${sg(oldGap)} → ${sg(newGap)} pts), its revision (${t.revision} → ${t.revision + 1}), and one new line in the change log.<br>
+    <b>Should stay the same:</b> the other two levels’ targets and gaps, the measured values (18.0%, 56.0%, 73.0%), the 1,000,000 questions, all Modern shares, and the overview and diagnostic pages.</div>
+    <p><button id="ego" type="button">Confirm and save</button> <button id="eno" type="button">Cancel</button></p>`;
+  let busy = false;
+  $('eno').onclick = () => { $('erv').hidden = true; $('edf').hidden = false; $('eres').textContent = 'Cancelled. Nothing was saved.'; };
+  $('ego').onclick = async () => {
+    if (busy) return; busy = true; $('ego').disabled = true; $('eno').disabled = true; $('eres').textContent = 'Saving…';
+    try {
+      const r = await fetch('/api/targets', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: lv, value: nv, expectedRevision: t.revision, reason, passcode: $('epw').value, confirmed: true }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) {
+        $('epw').value = ''; $('erv').hidden = true; $('edf').hidden = false;
+        $('eres').innerHTML = `Saved. Returned: level ${d.saved.level} · target <b>${Number(d.saved.target_pct).toFixed(1)}%</b> · revision <b>${d.saved.revision}</b> · ${esc(d.saved.updated_at)}`;
+        await load();
+      } else {
+        $('eres').textContent = (r.status === 409 ? 'Conflict: ' : 'Not saved: ') + (d.error || r.status) + ' Nothing was overwritten.';
+        if (r.status === 409) { $('erv').hidden = true; $('edf').hidden = false; await load(); }
+        else { busy = false; $('ego').disabled = false; $('eno').disabled = false; }
+      }
+    } catch { $('eres').textContent = 'No answer. Reload the page and check the table before trying again.'; }
+  };
+};
+</script>
+<section class="card" aria-labelledby="tk"><span class="tag">Follow-up task · Trello</span><h2 id="tk">Create a task from the wording finding</h2>
+  <p class="sub">Destination: board “My Trello Board”, list “This Week”. Edit, review, then confirm. Creating a card does not assign it or resolve anything.</p>
+  <div id="kf"><label for="kt"><b>Card title</b></label><br><input id="kt" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px;margin:4px 0 10px">
+    <label for="kd"><b>Description</b></label><br><textarea id="kd" rows="18" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"></textarea>
+    <p><label for="kp"><b>Edit passcode</b></label> <input id="kp" type="password" autocomplete="off" style="width:180px"> <button id="krev" type="button">Review task</button></p></div>
+  <div id="krv" hidden></div><p id="kres" role="status" aria-live="polite"></p></section>
+<script type="module">
+const $ = (i) => document.getElementById(i);
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('kt').value = 'Test balanced "most recently" wording in the history quiz bank';
+$('kd').value = `Scope: history chronology questions, 133,264 per level, 4 Dec 2026 snapshot. All questions are synthetic (made by the generator).
+
+What we see
+- "Most recently" wording: 18.0% of easy (24,020), 56.0% of medium, 73.0% of hard (97,281) chronology questions.
+- A first test of equal wording met its rules but widened the Modern hard-minus-easy gap from 11.1 to 15.8 points.
+
+Possible explanation (not tested)
+- Filtering by difficulty creates the wording skew. No player answers are logged yet.
+
+Next step
+- Finish the combined wording + period test on a copy of the bank. Do not change the live bank.
+- Owner (role): question-bank owner. Proposed date: 12 Dec 2026.
+- Checks: 133,264 chronology questions per level, no duplicates, no wrong answers, gaps of at least 5 years, Modern hard-minus-easy not above 11.1 points.
+
+Response needed
+- Reply on this card with the before/after table and a go / no-go decision.
+
+Source: https://nenquiz-history.vercel.app/detail?view=b&difficulty=3&q=chrono%3Alast
+Decision page: https://nenquiz-history.vercel.app/decisions`;
+const requestId = 'task-' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36));
+$('krev').onclick = () => {
+  const title = $('kt').value.trim(), description = $('kd').value.trim();
+  if (!title || !description) { $('kres').textContent = 'Title and description are required.'; return; }
+  if (!$('kp').value) { $('kres').textContent = 'Enter the edit passcode.'; return; }
+  $('kres').textContent = ''; $('kf').hidden = true; $('krv').hidden = false;
+  $('krv').innerHTML = `<div class="assoc"><b>Review.</b> Board: My Trello Board · List: This Week · Request marker: ${requestId}<br>Title: <b>${esc(title)}</b><pre style="white-space:pre-wrap;font:inherit;margin:8px 0">${esc(description)}</pre></div>
+    <p><button id="kgo" type="button">Confirm and create card</button> <button id="kno" type="button">Cancel</button></p>`;
+  let busy = false;
+  $('kno').onclick = () => { $('krv').hidden = true; $('kf').hidden = false; $('kres').textContent = 'Cancelled. No card was created.'; };
+  $('kgo').onclick = async () => {
+    if (busy) return; busy = true; $('kgo').disabled = true; $('kno').disabled = true; $('kres').textContent = 'Creating…';
+    try {
+      const r = await fetch('/api/trello', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, description, requestId, passcode: $('kp').value, confirmed: true }) });
+      const d = await r.json().catch(() => ({}));
+      const link = d.url ? ` · <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url)}</a>` : '';
+      if (r.ok) $('kres').innerHTML = `Created. Card ID: <b>${esc(d.id)}</b> · marker ${esc(d.requestId)}${link}`;
+      else {
+        $('kres').innerHTML = `Not created: ${esc(d.error || r.status)}${link}`;
+        if (r.status === 401 || r.status === 409) { $('krv').hidden = true; $('kf').hidden = false; }
+      }
+    } catch { $('kres').textContent = 'No answer. Open the Trello list and check before trying again.'; }
+  };
+};
+</script>
+</main>
+</body>
+</html>

@@ -1,0 +1,25 @@
+--- build-db.mjs	2026-12-01 18:56:15
++++ /private/tmp/claude-501/s/684489457877/scratchpad/wtest/build-db.mjs	2026-12-05 18:29:07
+@@ -37,16 +37,20 @@
+   const perLevel = Math.ceil(target / 3);
+   const got = { 1: 0, 2: 0, 3: 0 };
+   let added = 0, tries = 0;
++  // TEST: chronology gets a quota per level AND wording; no Phase B for it.
++  const quota = fn === chrono, perDir = Math.ceil(perLevel / 2), gd = {};
+   // Phase A: balanced buckets. Phase B (if a bucket runs dry): take any difficulty.
+-  while (added < target && tries < target * 60) {
++  while (added < target && tries < target * (quota ? 400 : 60)) {
+     tries++;
+     const want = 1 + (tries % 3);
+     const q = fn(rng, want);
+     if (!q || rows.has(q.key)) continue;
+-    const balanced = tries < target * 20;
++    const balanced = quota || tries < target * 20;
+     if (balanced && got[q.difficulty] >= perLevel) continue;
++    if (quota) { const k = q.difficulty + q.key.split(':')[1]; if ((gd[k] || 0) >= perDir) continue; gd[k] = (gd[k] || 0) + 1; }
+     rows.set(q.key, q); got[q.difficulty]++; added++;
+   }
++  if (quota) console.log('quota', perLevel, perDir, gd, 'tries', tries);
+   if (added < target) throw new Error(`${fn.name}: only ${added}/${target} unique questions`);
+   left -= added;
+   console.log(`${fn.name.padEnd(9)} ${added.toLocaleString()}  (easy ${got[1]}, medium ${got[2]}, hard ${got[3]})`);

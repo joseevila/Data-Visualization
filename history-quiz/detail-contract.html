@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record-detail contract · Wireframe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/diag.css">
+<style>
+  .wf { border: 2px dashed #B9B0A0; border-radius: 12px; padding: 14px; background: #FDFBF7; margin-top: 12px; }
+  .wf-label { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--rust); }
+  .wf .box { border: 1px solid #CFC6B6; border-radius: 8px; background: #fff; padding: 8px 10px; font-size: 12.5px; }
+  .wf .crumb { font-size: 12px; color: var(--ink2); }
+  .wf .crumb a { font-weight: 600; }
+  .wf .bar2 { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .wf .ro { display: inline-flex; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--ink); color: var(--ink); }
+  .wf .seg { background: var(--ink); color: var(--sand); }
+  .wf .recon { border-left: 3px solid var(--gold); background: #FBF7EF; padding: 6px 10px; font-size: 12.5px; margin: 6px 0; }
+  .wf .split { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; }
+  .wf table { font-size: 12px; } .wf td:nth-child(2), .wf th:nth-child(2) { text-align: left; } .wf td, .wf th { padding: 5px 6px; }
+  .wf tr.sel td { background: #F1EBDD; font-weight: 600; }
+  .wf .panel h4 { margin: 2px 0 6px; font-size: 14px; }
+  .wf .panel dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 12px; }
+  .wf .panel dt { color: var(--muted); } .wf .panel dd { margin: 0; }
+  .wf .pg { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+  .note-wf { font-size: 11.5px; color: var(--rust); margin-top: 6px; }
+  .contract td, .contract th { text-align: left; vertical-align: top; font-size: 12.5px; }
+  .contract td:first-child { font-weight: 700; white-space: nowrap; }
+  code { font-size: 11.5px; background: #F1EBDD; padding: 1px 4px; border-radius: 4px; }
+  @media (max-width: 900px) { .wf .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/overview">← Overview</a> · Level 2 · design</nav>
+  <h1>Record-detail contract</h1>
+  <p class="question">What a user must see to check a diagnostic finding row by row. This page is a <b>design</b> (wireframes + contract); every value in it is a real record from the bank, checked by SQL.</p>
+  <p class="sub" style="margin-top:6px"><span class="badge">Design · now built: <a href="/detail?view=a&era=Modern+%281800%2B%29&difficulty=3">open the explorer</a></span> <span class="badge">Synthetic questions</span> Example selection for both views: <b>Period = Modern (1800+) · Difficulty = Hard · Category = All</b> (KPI: Modern share of mentions = <b>61.9%</b> = 329,992 ÷ 533,078).</p>
+
+  <!-- ───────── Wireframe A ───────── -->
+  <section class="wf" aria-label="Wireframe: detail for view A">
+    <span class="wf-label">Wireframe 1 · drillthrough from view A · grain = event</span>
+    <div class="crumb" style="margin-top:6px"><a href="#">Overview</a> › <a href="#">Diagnostic A</a> › <b>Records: Modern events at Hard</b> &nbsp;·&nbsp; <a href="#">← Back to Diagnostic A (same filters)</a></div>
+    <div class="bar2"><span style="font-size:12px;color:var(--ink2)">Inherited (read-only):</span><span class="ro">Period: Modern (1800+)</span><span class="ro">Difficulty: Hard</span><span class="ro">Category: History (local)</span><span class="ro seg">Selected segment: Modern row · share of mentions</span></div>
+    <div class="recon"><b>41 records</b> · Σ mentions = <b>329,992</b> = the numerator of the KPI · ÷ 533,078 Hard mentions = <b>61.9%</b> ✓ · snapshot 4 Dec 2026, 20:13 UTC</div>
+    <div class="split">
+      <div class="box">
+        <div class="bar2" style="margin-top:0"><span class="box" style="flex:1;color:var(--muted)">🔍 Search event name or year…</span><span class="box">Sort: Mentions ↓</span></div>
+        <table><thead><tr><th>#</th><th>Event (event_id)</th><th>Year</th><th>Fame tier</th><th>Mentions (Hard)</th><th>% of selection</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td>1</td><td>The launch of Sputnik 1 <code>sputnik</code></td><td>1957</td><td>2</td><td>12,086</td><td>3.7%</td></tr>
+            <tr><td>2</td><td>The start of the Korean War <code>korea</code></td><td>1950</td><td>2</td><td>11,605</td><td>3.5%</td></tr>
+            <tr><td>3</td><td>The fall of Saigon <code>saigon</code></td><td>1975</td><td>2</td><td>11,596</td><td>3.5%</td></tr>
+            <tr><td>4</td><td>The attack on Pearl Harbor <code>pearl</code></td><td>1941</td><td>2</td><td>11,519</td><td>3.5%</td></tr>
+            <tr><td>5</td><td>The Cuban Missile Crisis <code>cuba</code></td><td>1962</td><td>2</td><td>11,429</td><td>3.5%</td></tr>
+            <tr><td colspan="6" style="text-align:center;color:var(--muted)">… 34 more …</td></tr>
+            <tr><td>40</td><td>The start of the American Civil War <code>civilwar</code></td><td>1861</td><td>1</td><td>4,157</td><td>1.3%</td></tr>
+            <tr><td>41</td><td>The Battle of Waterloo <code>waterloo</code></td><td>1815</td><td>1</td><td>3,931</td><td>1.2%</td></tr>
+          </tbody></table>
+        <div class="pg"><span>Showing 1–25 of 41 · 25 per page</span><span>‹ Prev · <b>1</b> · 2 · Next ›</span></div>
+      </div>
+      <div class="box panel" aria-label="Entity panel">
+        <span class="wf-label">Entity panel · event</span>
+        <h4>The launch of Sputnik 1</h4>
+        <dl><dt>event_id</dt><dd><code>sputnik</code> (stable)</dd><dt>Year</dt><dd>1957 (exact)</dd><dt>Period</dt><dd>Modern (1800+)</dd><dt>Fame tier</dt><dd>2</dd>
+          <dt>Mentions</dt><dd>Easy 5,912 · Medium 7,063 · <b>Hard 12,086</b></dd><dt>Total</dt><dd>25,061 · rank 3 of 82</dd>
+          <dt>Share</dt><dd>3.7% of this selection · 2.3% of all Hard mentions</dd><dt>Source</dt><dd>No citation stored for events (shown as a gap, not hidden)</dd></dl>
+        <p style="margin:8px 0 0;font-size:12px"><a href="#">See the 12,086 Hard questions that name it →</a> (opens wireframe 2 filtered to <code>event_id = sputnik</code>)</p>
+      </div>
+    </div>
+    <p class="note-wf">Keyboard: rows are links (Enter opens the panel); the panel is a labelled region; Esc closes it and returns focus to the row.</p>
+  </section>
+
+  <!-- ───────── Wireframe B ───────── -->
+  <section class="wf" aria-label="Wireframe: detail for view B">
+    <span class="wf-label">Wireframe 2 · drillthrough from view B · grain = question</span>
+    <div class="crumb" style="margin-top:6px"><a href="#">Overview</a> › <a href="#">Diagnostic B</a> › <b>Records: Hard questions with a Modern event</b> &nbsp;·&nbsp; <a href="#">← Back to Diagnostic B (same filters)</a></div>
+    <div class="bar2"><span style="font-size:12px;color:var(--ink2)">Inherited (read-only):</span><span class="ro">Period: Modern (1800+)</span><span class="ro">Difficulty: Hard</span><span class="ro">Category: History (local)</span><span class="ro seg">Selected segment: Hard bar · Modern slice (61.9%)</span></div>
+    <div class="recon"><b>128,157 records</b> (Hard history questions naming ≥ 1 Modern event) · Σ modern_events = <b>329,992</b> ✓ · the denominator adds the 5,129 Hard questions with 0 Modern events: 133,286 questions, Σ events = 533,078 → <b>61.9%</b> ✓ <span style="color:var(--muted)">(4 curated Hard questions have no events and are out of scope)</span></div>
+    <div class="split">
+      <div class="box">
+        <div class="bar2" style="margin-top:0"><span class="box" style="flex:1;color:var(--muted)">🔍 Search question, answer or event…</span><span class="box">Modern events: any ▾</span><span class="box">Sort: Key ↑</span></div>
+        <table><thead><tr><th>question_key</th><th>Type</th><th>Correct answer</th><th>Modern events</th><th>Deciding gap</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><code>chrono:first:1848,alexander,chernobyl,marathon</code></td><td>chronology</td><td>The Battle of Marathon</td><td>2 of 4</td><td>167 yrs</td></tr>
+            <tr><td><code>chrono:first:1848,alexander,crash,marathon</code></td><td>chronology</td><td>The Battle of Marathon</td><td>2 of 4</td><td>167 yrs</td></tr>
+            <tr><td><code>chrono:first:1848,alexander,crusade1,qin</code></td><td>chronology</td><td>The death of Alexander the Great</td><td>1 of 4</td><td>102 yrs</td></tr>
+            <tr><td colspan="5" style="text-align:center;color:var(--muted)">…</td></tr>
+          </tbody></table>
+        <div class="pg"><span>Showing 1–50 of 128,157 · 50 per page (keyset on question_key)</span><span>‹ Prev · Next ›</span></div>
+      </div>
+      <div class="box panel" aria-label="Entity panel">
+        <span class="wf-label">Entity panel · question</span>
+        <h4>Which of these happened first?</h4>
+        <dl><dt>question_key</dt><dd><code>chrono:first:1848,alexander,chernobyl,marathon</code> (stable)</dd><dt>Level</dt><dd>Hard (stored) = recomputed ✓</dd>
+          <dt>Answer</dt><dd>The Battle of Marathon</dd>
+          <dt>Events</dt><dd>Marathon 490 BC · Alexander's death 323 BC · 1848 revolutions <b>(Modern)</b> · Chernobyl 1986 <b>(Modern)</b></dd>
+          <dt>Counts toward KPI</dt><dd>2 of the 329,992 Modern mentions · 4 of the 533,078 Hard mentions</dd>
+          <dt>Deciding gap</dt><dd>167 years (490 BC → 323 BC) · band 50–199</dd><dt>Fact shown</dt><dd>"In order: … (490 BC) → … (323 BC) → … (1848) → … (1986)."</dd></dl>
+      </div>
+    </div>
+    <p class="note-wf">Same pattern from view C: a gap-band × level cell (e.g. gap 5–49 · Hard) opens this table with <code>gap_band = 2</code> added (109,955 Hard questions sit in that band before the period filter).</p>
+  </section>
+
+  <!-- ───────── Contract ───────── -->
+  <section class="card" aria-labelledby="ct"><span class="tag">Field and filter contract</span><h2 id="ct">What each drillthrough returns</h2>
+    <div class="tablewrap"><table class="contract">
+      <thead><tr><th>Item</th><th>Detail A · from view A</th><th>Detail B · from view B</th></tr></thead>
+      <tbody>
+        <tr><td>Trigger</td><td>Click a period row in "Share of events vs share of mentions" (or the top-events list)</td><td>Click a level bar in "Period mix at each difficulty"; the focused period is the segment</td></tr>
+        <tr><td>Grain</td><td>One row per <b>event</b> in the selected period</td><td>One row per <b>question</b> (history, chronology or century) at the selected level that names ≥ 1 event of the period</td></tr>
+        <tr><td>Stable ID</td><td><code>event_id</code> (slug from the fact base, e.g. <code>sputnik</code>)</td><td><code>question_key</code> (unique by build rule, e.g. <code>chrono:first:…</code>, <code>cent:brazil</code>). Not the DB row number, which changes on rebuild</td></tr>
+        <tr><td>Filter predicate</td><td><code>event_mentions WHERE era = :era AND difficulty = :difficulty GROUP BY event_id</code></td><td><code>questions WHERE category = 'history' AND difficulty = :difficulty AND type IN ('chronology','century') AND period_events(:era) ≥ 1</code></td></tr>
+        <tr><td>Fields (table)</td><td>rank, description, event_id, year (+ "c." if approximate), fame tier, mentions at level, % of selection</td><td>question_key, type, correct answer, events of the period (n of 4), deciding gap (chronology)</td></tr>
+        <tr><td>Fields (panel)</td><td>+ period, mentions easy / medium / hard, total and rank of 82, share of the level's mentions, source status, link to its questions</td><td>+ full question, 4 options, answer, fact line, each event with year and period, stored vs recomputed level, fame points, how many mentions it adds to the KPI</td></tr>
+        <tr><td>Result count</td><td>"41 records" + Σ mentions 329,992 shown next to the KPI it rebuilds</td><td>"128,157 records" + Σ period events 329,992; toggle to include the 5,129 with 0 (denominator set, 133,286)</td></tr>
+        <tr><td>Table interactions</td><td>Search: name, year · Sort: mentions (default ↓), year, tier · 25 rows a page</td><td>Search: question text, answer, event name · Filter: period events 1–4 · Sort: key (default), period events, gap · 50 rows a page, keyset paging (never loads 128k rows)</td></tr>
+        <tr><td>Inherited filters</td><td colspan="2">Period and Difficulty come from the URL (global, read-only chips; change them in the diagnostic view). Category is local: always History, the overview's choice is passed through unchanged. Selected segment gets its own dark chip. Geography → the same empty state as the views.</td></tr>
+        <tr><td>URL / state</td><td colspan="2"><code>/detail?view=a|b&amp;era=…&amp;difficulty=…&amp;category=…&amp;q=…&amp;sort=…&amp;page=…&amp;id=…</code>: search, sort, page and open record are in the URL, so a link reproduces the exact table</td></tr>
+        <tr><td>Return path</td><td colspan="2">Breadcrumb Overview › Diagnostic A/B › Records, plus "← Back to Diagnostic A/B (same filters)", which opens <code>/diagnostic-a|b?era&amp;difficulty&amp;category</code> with the clicked row focused. Browser Back works too (state is in the URL).</td></tr>
+        <tr><td>Authorized to show</td><td colspan="2">Only the synthetic question bank and the public fact base (event names, years, tiers). Hidden: the internal <code>rand</code> column and DB row ids. There is no player or personal data in the system, so nothing is masked. Missing event sources are labelled, not invented.</td></tr>
+      </tbody></table></div>
+    <div class="assoc"><b>How the records support the KPI.</b> Both detail tables rebuild the same 61.9%: A sums mentions per event (41 rows → 329,992), B sums period events per question (128,157 rows → 329,992). Each over the same denominator, 533,078 Hard mentions. If a sum ever differs, the page shows ✗ next to the count instead of the number.</div>
+  </section>
+  <p class="foot">Expected records checked against Supabase <b>gumbel_quiz_gold.event_mentions</b> (A: 41 rows, Σ 329,992) and the question bank <b>nenquiz_questions.db</b> (B: 128,157 rows, Σ 329,992; 133,286 questions with Σ 533,078 events). Snapshot 4 Dec 2026.</p>
+</main>
+</body>
+</html>

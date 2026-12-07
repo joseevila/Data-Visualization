@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Record</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/diag.css">
+</head>
+<body>
+<main class="wrap" id="app" aria-busy="true"></main>
+<script type="module">
+import { ERAS, SHORT, DIF, DCOL, TIER, $, fmt, pct, esc, sum, yearLabel, centuryLabel, cap, loadData, context, qs, mentionsOf } from '/diag.js';
+
+const app = $('app');
+const D = await loadData(app);
+if (D) {
+  const c = context();
+  const p = new URLSearchParams(location.search);
+  const from = p.get('from') === 'b' ? 'b' : 'a';
+  const backHref = `/diagnostic-${from}${qs(c)}`;
+  const backName = from === 'b' ? 'Diagnostic B · period mix by difficulty' : 'Diagnostic A · where the modern share comes from';
+  const e = D.by[p.get('id')];
+  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/overview${qs(c)}">Overview</a> › <a href="${backHref}" id="back">${backName}</a> › Event record</nav>`;
+  if (!e) {
+    app.innerHTML = crumbs + '<div class="status" role="alert"><h2>Event not found</h2><p class="sub">This link does not match an event in the bank.</p><a href="' + backHref + '">← Back</a></div>';
+  } else {
+    const all = sum(D.events, (x) => mentionsOf(x, 0)), total = mentionsOf(e, 0);
+    const rankAll = [...D.events].sort((a, b) => mentionsOf(b, 0) - mentionsOf(a, 0)).indexOf(e) + 1;
+    const inEra = D.events.filter((x) => x.era === e.era);
+    const rankEra = [...inEra].sort((a, b) => mentionsOf(b, 0) - mentionsOf(a, 0)).indexOf(e) + 1;
+    const lvlTotal = [1, 2, 3].map((d) => sum(D.events, (x) => x.m[d - 1]));
+    const max = Math.max(...e.m);
+    app.innerHTML = `${crumbs}
+      <h1>${esc(cap(e.desc))}</h1>
+      <p class="question">${yearLabel(e.year, e.approx)} · ${centuryLabel(e.cent)} · ${esc(e.era)} · ${TIER[e.tier]}</p>
+      <p class="active">Context kept from the previous view: ${c.era ? `Period ${esc(c.era)}` : 'all periods'} · ${c.dif ? `Difficulty ${DIF[c.dif]}` : 'all levels'} · History</p>
+      <section class="kpis" aria-label="Key figures">
+        <article class="kpi"><div class="v">${fmt(total)}</div><div class="l">Mentions in the bank</div><div class="c">${pct(total, all, 2)} of ${fmt(all)} history mentions</div></article>
+        <article class="kpi"><div class="v">#${rankAll} of ${D.events.length}</div><div class="l">Rank among all events</div><div class="c">by mentions, all levels</div></article>
+        <article class="kpi"><div class="v">#${rankEra} of ${inEra.length}</div><div class="l">Rank in ${SHORT[e.era]}</div><div class="c">events in the same period</div></article>
+        <article class="kpi"><div class="v">${pct(e.m[2], lvlTotal[2], 2)} vs ${pct(e.m[0], lvlTotal[0], 2)}</div><div class="l">Share at hard vs easy</div><div class="c">of each level's mentions</div></article>
+      </section>
+      <section class="card" aria-labelledby="t1"><span class="tag">Record</span><h2 id="t1">Mentions by difficulty</h2><p class="sub">Unit: mentions · denominators: about 533,000 mentions per level</p>
+        <div class="rows">${[1, 2, 3].map((d) => `<div class="row${c.dif && c.dif !== d ? ' dim' : ''}"><span class="name">${DIF[d]}</span><span class="bars"><span class="bar"><span style="width:${(70 * e.m[d - 1] / max).toFixed(1)}%;background:${DCOL[d]}"></span><span>${fmt(e.m[d - 1])} (${pct(e.m[d - 1], lvlTotal[d - 1], 2)} of ${DIF[d].toLowerCase()})</span></span></span></div>`).join('')}</div>
+        <p class="note">Fame tier ${e.tier} comes from the quiz fact base (1 = most famous). The year is the event's date in the fact base${e.approx ? ' (approximate)' : ''}.</p>
+      </section>
+      <p class="foot"><a href="${backHref}">← Back to ${backName}</a> (same filters) · <a href="/overview${qs(c)}">Back to the overview</a></p>`;
+  }
+  app.setAttribute('aria-busy', 'false');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gumbel Quiz Data Quality</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --sand: #F5F0E8; --card: #FFFFFF; --ink: #1C1A16; --ink2: #4A463F; --muted: #7A756C;
+    --line: #E8E2D6; --grid: #EFEAE1; --gold: #C9963A;
+    --raw: #A8A29A; --gold-out: #2F6DB5;
+    --c1: #B4552D; --c2: #2F6DB5; --c3: #B8862A; --c4: #1F8A5B;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--sand); color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 56px; }
+  .brand { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand a { color: var(--ink2); text-decoration: none; letter-spacing: .08em; }
+  h1 { font-size: clamp(26px, 5vw, 36px); line-height: 1.1; margin: 14px 0 8px; letter-spacing: -.02em; }
+  .lead { color: var(--ink2); margin: 0 0 14px; font-size: 15px; line-height: 1.5; max-width: 760px; }
+  .fresh { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--ink2); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+  .fresh b { color: var(--ink); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 22px 0 14px; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  select, button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 38px; }
+  button { cursor: pointer; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+  .kpi .d { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+  .card.full { grid-column: 1 / -1; }
+  .card h2 { font-size: 16px; margin: 0 0 2px; }
+  .card .sub { font-size: 12.5px; color: var(--muted); margin: 0 0 14px; line-height: 1.4; }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+  .hbar { display: grid; grid-template-columns: minmax(110px, 190px) 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+  .hbar .lab { color: var(--ink); line-height: 1.2; }
+  .hbar .lab small { display: block; color: var(--muted); font-size: 11px; }
+  .track { position: relative; height: 22px; display: flex; align-items: center; gap: 6px; }
+  .bar { height: 18px; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .val { font-size: 12px; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .stack { display: flex; gap: 2px; height: 18px; }
+  .stack span { height: 100%; }
+  .stack span:last-child { border-radius: 0 4px 4px 0; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin: 0 0 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--grid); vertical-align: top; font-variant-numeric: tabular-nums; }
+  td.n, th.n { text-align: right; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sand); color: var(--ink2); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .countries { max-height: 380px; overflow: auto; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
+  .pair { display: grid; grid-template-columns: minmax(130px, 210px) 1fr; gap: 4px 10px; align-items: center; font-size: 13px; }
+  .pair .rows { display: flex; flex-direction: column; gap: 3px; padding: 6px 0; }
+  .foot { margin-top: 22px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  #tip { position: fixed; pointer-events: none; z-index: 10; max-width: 280px; background: var(--ink); color: #fff; font-size: 12px; line-height: 1.4; padding: 8px 10px; border-radius: 8px; opacity: 0; transition: opacity .1s; }
+  [data-tip] { cursor: default; }
+  .kpi { min-width: 0; }
+  .kpi .v { overflow-wrap: anywhere; font-size: clamp(20px, 2.3vw, 26px); }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .kpis { grid-template-columns: 1fr 1fr; } .kpi .v { font-size: 20px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span><a href="/overview">← Overview</a> · Gumbel Quiz · Data quality (Level 2)</span><a href="/">Play the quiz →</a></div>
+  <h1>Data quality dashboard</h1>
+  <p class="lead">What was wrong in the RAW quiz data, what SILVER corrected, and what is still unresolved in the GOLD outputs. Every number below comes from the validated GOLD views.</p>
+  <div class="fresh"><span class="dot"></span><b>Snapshot, not live</b> · data as of <b>1 Dec 2026, 13:26 UTC</b> · source: Supabase <b>gumbel_quiz_gold</b> (country_profile, continent_summary, dq_overview) · contract checks A1–A9 passed</div>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <label>Continent<select id="f-cont"></select></label>
+    <label>Currency status<select id="f-cur"></select></label>
+    <label>Size class<select id="f-size"></select></label>
+    <button id="f-reset" type="button">Reset filters</button>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid">
+    <section class="card">
+      <span class="tag">1 · Initial issues</span>
+      <h2>Issues found in RAW</h2>
+      <p class="sub">Rows affected per logged issue · denominator: all 107 countries · source dq_overview · not affected by filters</p>
+      <div class="hbar" id="v-issues"></div>
+    </section>
+
+    <section class="card">
+      <span class="tag">2 · Corrections</span>
+      <h2>Before (RAW) vs after (GOLD)</h2>
+      <p class="sub">Controls that changed between layers · same grain on both sides (countries) · not affected by filters</p>
+      <div class="legend"><span><i style="background:var(--raw)"></i>RAW (before)</span><span><i style="background:var(--gold-out)"></i>GOLD (after)</span></div>
+      <div class="pair" id="v-corr"></div>
+    </section>
+
+    <section class="card full">
+      <span class="tag">3 · Unresolved issues</span>
+      <h2>Open flags by continent and reason</h2>
+      <p class="sub" id="v-open-sub"></p>
+      <div class="legend" id="v-open-legend"></div>
+      <div class="hbar" id="v-open"></div>
+      <p class="note">Unresolved records are kept, never imputed or deleted. A country can carry more than one flag (dq_flags), so segments add up to flags, not countries.</p>
+    </section>
+
+    <section class="card full">
+      <span class="tag">4 · Change in data quality</span>
+      <h2>Reconciliation RAW → GOLD</h2>
+      <p class="sub">Each control compared at its own grain · type says whether stored data changed or a record is only excluded from display or a metric</p>
+      <div class="scroll"><table id="v-recon"></table></div>
+    </section>
+
+    <section class="card full">
+      <span class="tag">Detail</span>
+      <h2>Countries in view</h2>
+      <p class="sub" id="v-table-sub"></p>
+      <div class="scroll countries"><table id="v-table"></table></div>
+    </section>
+  </div>
+
+  <p class="foot">Metric definitions (GOLD contract): <b>open flags</b> = (continent missing) + (area missing) + (currency not resolved) per country · <b>total area</b> = sum of known areas, aggregated per country before any join · <b>question links</b> = question–country pairs in the 300-question sample · <b>currency</b> is shown only when resolved. Data is embedded as a snapshot; no database credentials are used in this page.</p>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+// ── Snapshot of gumbel_quiz_gold, taken 2026-12-01 13:26 UTC ──
+// country_profile: [country_id, country, continent, area_km2, size_class, currency, currency_status, question_count, dq_flags]
+const U = 'Unassigned (transcontinental)', M = 'microstate (<1,000 km²)', R = 'resolved', A = 'ambiguous (quarantined)', X = 'missing';
+const COUNTRIES = [
+["af","Afghanistan","Asia",653000,"standard","Afghani",R,13,0],["dz","Algeria","Africa",2382000,"standard",null,A,13,1],
+["ad","Andorra","Europe",468,M,null,A,5,1],["ao","Angola","Africa",1247000,"standard","Kwanza",R,11,0],
+["ar","Argentina","South America",2780000,"standard",null,A,17,1],["au","Australia","Oceania",7692000,"standard",null,A,11,1],
+["at","Austria","Europe",84000,"standard",null,A,13,1],["bd","Bangladesh","Asia",148000,"standard","Taka",R,13,0],
+["be","Belgium","Europe",30700,"standard",null,A,9,1],["bo","Bolivia","South America",1099000,"standard","Boliviano",R,4,0],
+["br","Brazil","South America",8516000,"standard","Real",R,10,0],["kh","Cambodia","Asia",181000,"standard","Riel",R,13,0],
+["ca","Canada","North America",9985000,"standard",null,A,8,1],["td","Chad","Africa",1284000,"standard",null,X,11,1],
+["cl","Chile","South America",756000,"standard",null,A,12,1],["cn","China","Asia",9597000,"standard","Yuan",R,19,0],
+["co","Colombia","South America",1142000,"standard",null,A,16,1],["cr","Costa Rica","North America",51100,"standard","Colón",R,7,0],
+["hr","Croatia","Europe",56600,"standard",null,A,11,1],["cu","Cuba","North America",110000,"standard",null,A,9,1],
+["cy","Cyprus",U,9250,"standard",null,A,7,2],["cz","Czechia","Europe",79000,"standard","Koruna",R,9,0],
+["dk","Denmark","Europe",null,"unknown",null,A,6,2],["cd","DR Congo","Africa",2345000,"standard",null,A,10,1],
+["ec","Ecuador","South America",284000,"standard",null,A,7,1],["eg","Egypt",U,1002000,"standard",null,A,14,2],
+["et","Ethiopia","Africa",1104000,"standard","Birr",R,12,0],["fi","Finland","Europe",338000,"standard",null,A,11,1],
+["fr","France","Europe",552000,"standard",null,A,13,1],["ge","Georgia",U,69700,"standard","Lari",R,10,1],
+["de","Germany","Europe",357000,"standard",null,A,17,1],["gh","Ghana","Africa",239000,"standard","Cedi",R,13,0],
+["gr","Greece","Europe",132000,"standard",null,A,15,1],["hu","Hungary","Europe",93000,"standard","Forint",R,16,0],
+["is","Iceland","Europe",103000,"standard","Króna",R,12,0],["in","India","Asia",3287000,"standard",null,A,12,1],
+["id","Indonesia","Asia",1905000,"standard","Rupiah",R,5,0],["ir","Iran","Asia",1648000,"standard",null,A,14,1],
+["iq","Iraq","Asia",438000,"standard",null,A,5,1],["ie","Ireland","Europe",70000,"standard",null,A,16,1],
+["it","Italy","Europe",301000,"standard",null,A,8,1],["jm","Jamaica","North America",11000,"standard",null,A,11,1],
+["jp","Japan","Asia",378000,"standard","Yen",R,17,0],["jo","Jordan","Asia",89000,"standard",null,A,13,1],
+["kz","Kazakhstan",U,2725000,"standard","Tenge",R,17,1],["ke","Kenya","Africa",580000,"standard",null,A,16,1],
+["la","Laos","Asia",237000,"standard","Kip",R,7,0],["lb","Lebanon","Asia",10450,"standard",null,A,9,1],
+["ly","Libya","Africa",1760000,"standard",null,A,19,1],["li","Liechtenstein","Europe",160,M,null,A,9,1],
+["lu","Luxembourg","Europe",2590,"standard",null,A,4,1],["mg","Madagascar","Africa",587000,"standard","Ariary",R,5,0],
+["mw","Malawi","Africa",118000,"standard",null,A,13,1],["my","Malaysia","Asia",330000,"standard","Ringgit",R,11,0],
+["ml","Mali","Africa",1240000,"standard",null,X,8,1],["mt","Malta","Europe",316,M,null,A,6,1],
+["mr","Mauritania","Africa",1031000,"standard",null,X,8,1],["mx","Mexico","North America",1964000,"standard",null,A,16,1],
+["mc","Monaco","Europe",2,M,null,A,5,1],["mn","Mongolia","Asia",1564000,"standard","Tögrög",R,14,0],
+["ma","Morocco","Africa",447000,"standard",null,A,14,1],["mz","Mozambique","Africa",801000,"standard","Metical",R,7,0],
+["mm","Myanmar","Asia",677000,"standard","Kyat",R,13,0],["na","Namibia","Africa",825000,"standard",null,X,8,1],
+["np","Nepal","Asia",147000,"standard",null,A,12,1],["nl","Netherlands","Europe",41900,"standard",null,A,11,1],
+["nz","New Zealand","Oceania",268000,"standard",null,A,14,1],["ni","Nicaragua","North America",130000,"standard","Córdoba",R,6,0],
+["ne","Niger","Africa",1267000,"standard",null,X,8,1],["ng","Nigeria","Africa",924000,"standard","Naira",R,11,0],
+["kp","North Korea","Asia",121000,"standard",null,A,13,1],["no","Norway","Europe",324000,"standard",null,A,17,1],
+["om","Oman","Asia",310000,"standard",null,A,10,1],["py","Paraguay","South America",407000,"standard","Guaraní",R,16,0],
+["pe","Peru","South America",1285000,"standard","Sol",R,19,0],["ph","Philippines","Asia",300000,"standard",null,A,16,1],
+["pl","Poland","Europe",313000,"standard","Złoty",R,10,0],["pt","Portugal","Europe",92000,"standard",null,A,23,1],
+["qa","Qatar","Asia",11600,"standard",null,A,10,1],["ro","Romania","Europe",238000,"standard","Leu",R,14,0],
+["ru","Russia",U,17098000,"standard","Ruble",R,14,1],["sm","San Marino","Europe",61,M,null,A,3,1],
+["sa","Saudi Arabia","Asia",2150000,"standard",null,A,12,1],["si","Slovenia","Europe",20300,"standard",null,A,5,1],
+["so","Somalia","Africa",638000,"standard",null,X,10,1],["za","South Africa","Africa",1221000,"standard","Rand",R,7,0],
+["kr","South Korea","Asia",100000,"standard",null,A,11,1],["es","Spain","Europe",506000,"standard",null,A,19,1],
+["sd","Sudan","Africa",1886000,"standard",null,X,9,1],["se","Sweden","Europe",450000,"standard","Krona",R,17,0],
+["ch","Switzerland","Europe",41300,"standard",null,A,10,1],["sy","Syria","Asia",185000,"standard",null,X,8,1],
+["tz","Tanzania","Africa",947000,"standard",null,A,10,1],["th","Thailand","Asia",513000,"standard","Baht",R,16,0],
+["tn","Tunisia","Africa",164000,"standard",null,A,8,1],["tr","Turkey",U,784000,"standard","Lira",R,10,1],
+["ua","Ukraine","Europe",604000,"standard","Hryvnia",R,9,0],["ae","United Arab Emirates","Asia",83600,"standard",null,A,5,1],
+["gb","United Kingdom","Europe",243000,"standard",null,A,13,1],["us","United States","North America",9834000,"standard",null,A,10,1],
+["uy","Uruguay","South America",176000,"standard",null,A,11,1],["va","Vatican City","Europe",0.44,M,null,A,5,1],
+["ve","Venezuela","South America",916000,"standard","Bolívar",R,18,0],["vn","Vietnam","Asia",331000,"standard","Đồng",R,11,0],
+["ye","Yemen","Asia",528000,"standard",null,X,8,1],["zm","Zambia","Africa",753000,"standard",null,A,14,1],
+["zw","Zimbabwe","Africa",391000,"standard",null,X,10,1]
+].map(r => ({ id:r[0], country:r[1], continent:r[2], area:r[3], size:r[4], currency:r[5], status:r[6], q:r[7], flags:r[8] }));
+
+// dq_overview (7 issues, denominator 107)
+const ISSUES = [
+ ["DQ-01","Completeness","country.continent","Transcontinental countries have no continent",6,5.6,'Kept NULL; shown as "Unassigned (transcontinental)"'],
+ ["DQ-02","Completeness","country.area_km2","Denmark has no area (Greenland makes it ambiguous)",1,0.9,"Kept NULL + flag; excluded from area totals"],
+ ["DQ-03","Completeness","country_currency.currency_name","No currency recorded",10,9.3,"Kept NULL; status = missing"],
+ ["DQ-04","Consistency","country.name",'Names start with lowercase "the"',5,4.7,"Display name corrected; raw name kept"],
+ ["DQ-05","Validity (outlier)","country.area_km2","Microstates under 1,000 km²",6,5.6,"Kept (real); size_class flag"],
+ ["DQ-06","Uniqueness of key","country_currency.currency_name","Currency name shared by several countries",60,56.1,"Quarantined; status = ambiguous"],
+ ["DQ-07","Precision","country.area_km2","Small countries not rounded to 1,000 km²",18,16.8,"No change: precision is consistent"]
+].map(r => ({ id:r[0], dim:r[1], col:r[2], finding:r[3], rows:r[4], pct:r[5], treatment:r[6] }));
+
+// Reconciliation controls (RAW vs GOLD), from reconciliation.sql
+const RECON = [
+ ["country","Country rows","107","107","Unchanged"],
+ ["country","Duplicate country ids","0","0","Unchanged"],
+ ["country","Total area km²","124,271,097.44","124,271,097.44","Unchanged"],
+ ["country","Countries with no area","1","1","Flagged, not imputed"],
+ ["country",'Names starting lowercase "the"',"5","0","Stored correction (SILVER)"],
+ ["country","Continent blank in output","6","0","Label: Unassigned (transcontinental)"],
+ ["country","Currency names shown as fact","97","37","Quarantine: 60 ambiguous hidden"],
+ ["country","Countries in typical-size metric","106","100","Metric exclusion: 6 microstates"],
+ ["question","Question rows","300","300","Unchanged · 0 duplicates removed"],
+ ["question–country link","Question links","1,200","1,200","Unchanged"],
+ ["continent","Continent rows","6","7","Label row added"]
+];
+const PAIRS = [
+ ['Names starting "the"', 5, 0, 'Stored correction in SILVER (display name)'],
+ ['Blank continent in output', 6, 0, 'Labelled "Unassigned (transcontinental)"'],
+ ['Ambiguous currency shown as fact', 60, 0, 'Quarantined in SILVER'],
+ ['Countries in typical-size metric', 106, 100, 'Metric exclusion only (microstates kept as rows)']
+];
+
+const REASONS = [
+ { key:'amb',  label:'Currency ambiguous', color:'var(--c1)', test:c => c.status === A },
+ { key:'cont', label:'Continent unassigned', color:'var(--c2)', test:c => c.continent === U },
+ { key:'miss', label:'Currency missing', color:'var(--c3)', test:c => c.status === X },
+ { key:'area', label:'Area missing', color:'var(--c4)', test:c => c.area === null }
+];
+const CONTINENTS = ['Africa','Asia','Europe','North America','Oceania','South America',U];
+const TOTAL = COUNTRIES.length;
+
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 0) => n === null || n === undefined ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d });
+const pct = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : '—';
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[ch]));
+
+function fillSelect(el, values) {
+  el.innerHTML = '<option value="">All</option>' + values.map(v => `<option>${esc(v)}</option>`).join('');
+}
+fillSelect($('f-cont'), CONTINENTS);
+fillSelect($('f-cur'), [R, A, X]);
+fillSelect($('f-size'), ['standard', M, 'unknown']);
+
+function filtered() {
+  const c = $('f-cont').value, s = $('f-cur').value, z = $('f-size').value;
+  return COUNTRIES.filter(r => (!c || r.continent === c) && (!s || r.status === s) && (!z || r.size === z));
+}
+
+function renderKpis(rows) {
+  const clean = rows.filter(r => r.flags === 0).length;
+  const open = rows.length - clean;
+  const area = rows.reduce((t, r) => t + (r.area || 0), 0);
+  const links = rows.reduce((t, r) => t + r.q, 0);
+  const k = [
+    [fmt(rows.length), 'Countries in view', `of ${TOTAL} in GOLD`],
+    [fmt(clean), 'Clean (0 open flags)', `${pct(clean, rows.length)} of countries in view`],
+    [fmt(open), 'With open flags', `${pct(open, rows.length)} of countries in view`],
+    [fmt(area, 2), 'Total area km²', 'known areas only'],
+    [fmt(links), 'Question links', 'in the 300-question sample']
+  ];
+  $('kpis').innerHTML = k.map(([v, l, d]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div><div class="d">${d}</div></div>`).join('');
+}
+
+function renderIssues() {
+  const max = Math.max(...ISSUES.map(i => i.rows));
+  $('v-issues').innerHTML = ISSUES.map(i => `
+    <div class="lab">${i.id} · ${esc(i.finding)}<small>${esc(i.dim)} · ${esc(i.col)}</small></div>
+    <div class="track" data-tip="${esc(`${i.id}: ${i.finding}. ${i.rows} of 107 countries (${i.pct}%). Treatment: ${i.treatment}`)}">
+      <div class="bar" style="width:${(i.rows / max * 78).toFixed(1)}%;background:var(--gold)"></div>
+      <span class="val">${i.rows} of 107 · ${i.pct}%</span>
+    </div>`).join('');
+}
+
+function renderCorr() {
+  const max = Math.max(...PAIRS.map(p => Math.max(p[1], p[2])));
+  $('v-corr').innerHTML = PAIRS.map(([label, before, after, why]) => `
+    <div class="lab">${esc(label)}<small style="display:block;color:var(--muted);font-size:11px">${esc(why)}</small></div>
+    <div class="rows" data-tip="${esc(`${label}: RAW ${before} → GOLD ${after}. ${why}`)}">
+      <div class="track"><div class="bar" style="width:${(before / max * 78).toFixed(1)}%;background:var(--raw)"></div><span class="val">RAW ${before}</span></div>
+      <div class="track"><div class="bar" style="width:${(after / max * 78).toFixed(1)}%;background:var(--gold-out);${after === 0 ? 'min-width:0' : ''}"></div><span class="val">GOLD ${after}</span></div>
+    </div>`).join('');
+}
+
+function renderOpen(rows) {
+  const conts = CONTINENTS.filter(c => rows.some(r => r.continent === c));
+  const data = conts.map(c => {
+    const rs = rows.filter(r => r.continent === c);
+    return { c, n: rs.length, open: rs.filter(r => r.flags > 0).length, seg: REASONS.map(x => rs.filter(x.test).length) };
+  });
+  const max = Math.max(1, ...data.map(d => d.seg.reduce((a, b) => a + b, 0)));
+  const totalFlags = rows.reduce((t, r) => t + r.flags, 0);
+  $('v-open-sub').textContent = `${fmt(totalFlags)} open flags on ${fmt(rows.filter(r => r.flags > 0).length)} of ${fmt(rows.length)} countries in view · denominator: countries in view · source country_profile · follows filters`;
+  $('v-open-legend').innerHTML = REASONS.map(x => `<span><i style="background:${x.color}"></i>${x.label}</span>`).join('');
+  $('v-open').innerHTML = data.length ? data.map(d => {
+    const flags = d.seg.reduce((a, b) => a + b, 0);
+    const segs = d.seg.map((v, i) => v ? `<span style="flex:${v} 1 0;background:${REASONS[i].color}" data-tip="${esc(`${d.c} · ${REASONS[i].label}: ${v} of ${d.n} countries`)}"></span>` : '').join('');
+    return `<div class="lab">${esc(d.c)}<small>${d.open} of ${d.n} countries open</small></div>
+      <div class="track"><div class="stack" style="width:${(flags / max * 78).toFixed(1)}%">${segs}</div><span class="val">${flags} flags</span></div>`;
+  }).join('') : '<div class="lab">No countries match these filters.</div><div></div>';
+}
+
+function renderRecon() {
+  $('v-recon').innerHTML = '<thead><tr><th>Grain</th><th>Control</th><th class="n">RAW</th><th class="n">GOLD</th><th>Type of difference</th></tr></thead><tbody>' +
+    RECON.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td><span class="chip">${esc(r[4])}</span></td></tr>`).join('') + '</tbody>';
+}
+
+function renderTable(rows) {
+  const open = rows.filter(r => r.flags > 0);
+  $('v-table-sub').textContent = `Showing ${rows.length} of ${TOTAL} countries · ${open.length} with open flags · sorted by open flags, then name`;
+  const sorted = [...rows].sort((a, b) => b.flags - a.flags || a.country.localeCompare(b.country));
+  $('v-table').innerHTML = '<thead><tr><th>Country</th><th>Continent</th><th class="n">Area km²</th><th>Size class</th><th>Currency</th><th class="n">Questions</th><th class="n">Open flags</th></tr></thead><tbody>' +
+    sorted.map(r => `<tr><td>${esc(r.country)}</td><td>${esc(r.continent)}</td><td class="n">${fmt(r.area, 2)}</td><td>${esc(r.size)}</td><td>${r.currency ? esc(r.currency) : `<span class="chip">${esc(r.status)}</span>`}</td><td class="n">${r.q}</td><td class="n">${r.flags}</td></tr>`).join('') + '</tbody>';
+}
+
+function render() {
+  const rows = filtered();
+  renderKpis(rows); renderOpen(rows); renderTable(rows);
+}
+['f-cont','f-cur','f-size'].forEach(id => $(id).addEventListener('change', render));
+$('f-reset').addEventListener('click', () => { ['f-cont','f-cur','f-size'].forEach(id => $(id).value = ''); render(); });
+
+const tip = $('tip');
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.textContent = t.getAttribute('data-tip');
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + 'px';
+  tip.style.top = (e.clientY + 14) + 'px';
+  tip.style.opacity = 1;
+});
+
+// Filters can be set from the URL, e.g. /dashboard?continent=Europe&currency=missing&size=standard
+const qs = new URLSearchParams(location.search);
+[['f-cont','continent'],['f-cur','currency'],['f-size','size']].forEach(([id, key]) => {
+  const v = qs.get(key);
+  if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v;
+});
+
+renderIssues(); renderCorr(); renderRecon(); render();
+</script>
+</body>
+</html>

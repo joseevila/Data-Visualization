@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic A · Modern Share</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/diag.css">
+</head>
+<body>
+<main class="wrap" id="app" aria-busy="true"></main>
+<script type="module">
+import { ERAS, SHORT, ECOL, DIF, TIER, $, fmt, pct, esc, sum, yearLabel, cap, loadData, context, qs, header, filterBar, wireFilters, chips, mentionsOf, geographyGate } from '/diag.js';
+
+const app = $('app');
+const D = await loadData(app);
+if (D) {
+  const c = context();
+  if (geographyGate(app, c, 'a', 'Where does the modern concentration come from?', 'The overview shows that most history mentions concern events after 1800. Is that because there are more modern events in the bank, or because each modern event is reused more often?', D.snapshot)) { app.setAttribute('aria-busy', 'false'); } else {
+  app.innerHTML = header(c, 'a', 'Where does the modern concentration come from?',
+    'The overview shows that most history mentions concern events after 1800. Is that because there are more modern events in the bank, or because each modern event is reused more often?', D.snapshot)
+    + filterBar(c) + '<section class="kpis" id="kpis" aria-label="Key figures"></section>'
+    + `<div class="grid2">
+        <section class="card" aria-labelledby="t1"><span class="tag">Segment contribution</span><h2 id="t1">Share of events vs share of mentions, by period</h2><p class="sub" id="s1"></p><div id="c1"></div></section>
+        <section class="card" aria-labelledby="t2"><span class="tag">Contributors</span><h2 id="t2"></h2><p class="sub" id="s2"></p><div id="c2"></div></section>
+      </div>
+      <section class="card" aria-labelledby="t3"><span class="tag">Reading the view</span><h2 id="t3">What this shows, and what it cannot</h2><div id="c3"></div></section>
+      <p class="foot">Definitions are the same as the overview: a <b>mention</b> is one event named in one question (a chronology question names 4 events, a century question 1); <b>period</b> is the era of the event. Category is History only. Data: 82 events and 1,599,242 mentions in the 1,000,000-question synthetic bank.</p>`;
+  app.setAttribute('aria-busy', 'false');
+  wireFilters(c, render);
+  render();
+  const focusEra = new URLSearchParams(location.search).get('focus');
+  if (ERAS.includes(focusEra)) $('c1').querySelector(`[data-era="${focusEra}"]`)?.focus();
+
+  function render() {
+    chips(c);
+    const focus = c.era || 'Modern (1800+)';
+    const ev = D.events;
+    const total = sum(ev, (e) => mentionsOf(e, c.dif));
+    const per = ERAS.map((era) => { const list = ev.filter((e) => e.era === era); const m = sum(list, (e) => mentionsOf(e, c.dif)); return { era, n: list.length, m }; });
+    const f = per.find((p) => p.era === focus);
+    const others = per.filter((p) => p.era !== focus);
+    const otherPer = sum(others, (p) => p.m) / sum(others, (p) => p.n);
+    const gap = 100 * f.m / total - 100 * f.n / ev.length;
+    const lvl = c.dif ? ` (${DIF[c.dif]} questions)` : '';
+    $('kpis').innerHTML = [
+      [`${f.n} of ${ev.length}`, `${SHORT[focus]} events`, `${pct(f.n, ev.length)} of all events in the bank${c.era ? '' : ' · focus period: Modern (default)'}`],
+      [pct(f.m, total), `${SHORT[focus]} share of mentions`, `${fmt(f.m)} of ${fmt(total)} mentions${lvl}`],
+      [fmt(Math.round(f.m / f.n)), `Mentions per ${SHORT[focus].toLowerCase()} event`, `vs ${fmt(Math.round(otherPer))} per event in the other periods · index ${((f.m / f.n) / (total / ev.length)).toFixed(2)} vs bank average`],
+      [`${gap >= 0 ? '+' : ''}${gap.toFixed(1)} pts`, 'Mentions share − events share', gap >= 0 ? 'positive: each event is reused more than average' : 'negative: each event is reused less than average'],
+    ].map(([v, l, d]) => `<article class="kpi"><div class="v">${v}</div><div class="l">${l}</div><div class="c">${d}</div></article>`).join('');
+
+    // Chart 1: paired bars (events share vs mentions share); click a period to focus it
+    $('s1').textContent = `Paired bars · unit: % · denominators: ${ev.length} events and ${fmt(total)} mentions${lvl} · click a period to focus it`;
+    const max = Math.max(...per.map((p) => Math.max(100 * p.n / ev.length, 100 * p.m / total)));
+    $('c1').innerHTML = `<div class="legend" aria-hidden="true"><span><i style="background:var(--d1)"></i>Share of events</span><span><i style="background:var(--d3)"></i>Share of mentions</span></div>
+      <div class="rows">${per.map((p) => `<button type="button" class="row${p.era === focus && c.era ? ' on' : ''}" data-era="${esc(p.era)}" aria-pressed="${p.era === c.era}"
+          aria-label="${esc(`${p.era}: ${pct(p.n, ev.length)} of events, ${pct(p.m, total)} of mentions. Press to ${p.era === c.era ? 'clear the period' : 'focus this period'}.`)}">
+          <span class="name">${esc(SHORT[p.era])}<small>${p.n} events</small></span>
+          <span class="bars">
+            <span class="bar"><span style="width:${(56 * (100 * p.n / ev.length) / max).toFixed(1)}%;background:var(--d1)"></span><span>${pct(p.n, ev.length)} of events</span></span>
+            <span class="bar"><span style="width:${(56 * (100 * p.m / total) / max).toFixed(1)}%;background:var(--d3)"></span><span>${pct(p.m, total)} of mentions</span></span>
+          </span></button>`).join('')}</div>
+      <h3 style="font-size:13.5px;margin:14px 0 6px">Relative to size: mentions per event vs the bank average</h3>
+      <div class="tablewrap"><table>
+        <thead><tr><th scope="col">Period</th><th scope="col">Events</th><th scope="col">% of events</th><th scope="col">Mentions</th><th scope="col">% of mentions</th><th scope="col">Per event</th><th scope="col">Index (1.00 = average)</th></tr></thead>
+        <tbody>${per.map((p) => `<tr${p.era === c.era ? ' style="font-weight:700"' : ''}><td>${esc(p.era)}${p.n < 20 ? ' <span style="color:var(--muted);font-weight:400">(small: ' + p.n + ')</span>' : ''}</td><td>${p.n}</td><td>${pct(p.n, ev.length)}</td><td><a href="/detail${qs(c, { view: 'a', seg: c.era === p.era ? '' : p.era })}" aria-label="${esc(`${fmt(p.m)} mentions: open the ${p.n} ${p.era} records`)}">${fmt(p.m)}</a></td><td>${pct(p.m, total)}</td><td>${fmt(Math.round(p.m / p.n))}</td><td>${((p.m / p.n) / (total / ev.length)).toFixed(2)}</td></tr>`).join('')}
+          <tr style="font-weight:700;border-top:2px solid var(--ink2)"><td>Total</td><td>${ev.length}</td><td>100.0%</td><td>${fmt(sum(per, (p) => p.m))}</td><td>100.0%</td><td>${fmt(Math.round(total / ev.length))}</td><td>1.00</td></tr></tbody>
+      </table></div>
+      <div class="assoc" style="margin-top:10px"><b>Checks.</b>
+        Reconciliation: the four periods add up to <b>${fmt(sum(per, (p) => p.m))}</b> mentions = the overview's denominator for this selection (${fmt(total)}) ${sum(per, (p) => p.m) === total ? '✓' : '✗'}.
+        Unknown period: <b>0 events</b>; every event has a year. One date is approximate (${esc(ev.filter((e) => e.approx).map((e) => cap(e.desc) + ', ' + yearLabel(e.year, true)).join('; '))}) and is counted in ${SHORT[ev.find((e) => e.approx).era]}.
+        Averages are weighted (total mentions ÷ total events), never an average of averages. Periods with fewer than 20 events give less stable per-event figures.</div>
+      <p class="drill"><a class="btn" id="drill" href="/detail${qs(c, { view: 'a', seg: c.era ? '' : focus })}">Open the ${f.n} ${SHORT[focus]} event records behind ${pct(f.m, total)} →</a></p>`;
+    $('c1').querySelectorAll('.row').forEach((b) => (b.onclick = () => { $('f-era').value = c.era === b.dataset.era ? '' : b.dataset.era; $('f-era').dispatchEvent(new Event('change')); $('c1').querySelector(`[data-era="${b.dataset.era}"]`)?.focus(); }));
+
+    // Chart 2: ranked events (within the selected period, or all) → event record
+    const ranked = [...(c.era ? ev.filter((e) => e.era === c.era) : ev)].sort((a, b) => mentionsOf(b, c.dif) - mentionsOf(a, c.dif)).slice(0, 10);
+    const top = mentionsOf(ranked[0], c.dif);
+    $('t2').textContent = c.era ? `Top events in ${SHORT[c.era]} by mentions` : 'Top 10 events by mentions';
+    $('s2').textContent = `Ranked bars from zero · unit: mentions${lvl} · colour = period · ${c.era ? `${ranked.length} of ${ev.filter((e) => e.era === c.era).length} events in this period` : `top 10 of ${ev.length} events`} · click an event for its record`;
+    const modernTop = ranked.filter((e) => e.era === 'Modern (1800+)').length;
+    $('c2').innerHTML = `<div class="legend" aria-hidden="true">${ERAS.map((e) => `<span><i style="background:${ECOL[e]}"></i>${SHORT[e]}</span>`).join('')}</div>
+      <div class="rows">${ranked.map((e, i) => `<a class="row" style="text-decoration:none" data-rec="${e.id}" href="/detail${qs(c, { view: 'a', id: e.id })}" aria-label="${esc(`${i + 1}. ${cap(e.desc)}, ${yearLabel(e.year, e.approx)}: ${fmt(mentionsOf(e, c.dif))} mentions. Open the event record.`)}">
+          <span class="name">${i + 1}. ${esc(cap(e.desc))}<small>${yearLabel(e.year, e.approx)} · ${SHORT[e.era]} · ${TIER[e.tier]}</small></span>
+          <span class="bars"><span class="bar"><span style="width:${(75 * mentionsOf(e, c.dif) / top).toFixed(1)}%;background:${ECOL[e.era]}"></span><span>${fmt(mentionsOf(e, c.dif))}</span></span></span></a>`).join('')}</div>
+      <p class="note">Summary: ${c.era ? `the most-mentioned ${SHORT[c.era]} event is ${esc(cap(ranked[0].desc))}.` : `${modernTop} of the top 10 events are Modern.`} The bars start at zero, so the small differences between events are shown honestly.</p>`;
+
+    // Reading the view
+    const supply = 100 * f.n / ev.length, share = 100 * f.m / total;
+    const idx = (f.m / f.n) / (total / ev.length);
+    const isLargest = f.m === Math.max(...per.map((p) => p.m));
+    const sizeText = idx >= 1
+      ? `${SHORT[focus]} contributes ${fmt(f.m)} mentions${isLargest ? ', the largest total of any period' : ''}, and per event it is ${((idx - 1) * 100).toFixed(0)}% above the bank average (index ${idx.toFixed(2)}). ${idx < 1.5 ? 'That is a modest difference, so the total is mainly about how many events the period has.' : 'Each event is used far more than average.'}`
+      : `${SHORT[focus]} contributes ${fmt(f.m)} mentions, and per event it is ${((1 - idx) * 100).toFixed(0)}% below the bank average (index ${idx.toFixed(2)}). So its small share is not only about having fewer events: each of its events is also used less than average.`;
+    $('c3').innerHTML = `<p class="note" style="margin-top:4px"><b>Relative to size:</b> ${sizeText}</p>
+      <p class="note"><b>Answer:</b> ${SHORT[focus]} events are ${supply.toFixed(1)}% of the bank and receive ${share.toFixed(1)}% of mentions${lvl}. So ${supply >= share - supply ? 'most' : 'part'} of the share comes from how many ${SHORT[focus].toLowerCase()} events exist, and ${gap >= 0 ? `the remaining ${gap.toFixed(1)} points from each event being reused more (${fmt(Math.round(f.m / f.n))} vs ${fmt(Math.round(otherPer))} mentions per event)` : `each event is actually reused less than average (${fmt(Math.round(f.m / f.n))} vs ${fmt(Math.round(otherPer))})`}.</p>
+      <div class="assoc"><b>Association, not cause.</b> These are generated questions, so the pattern reflects which events the fact base contains and how the generator samples them. It does not show that learners prefer, or that history contains more, modern events. Next: <a href="/diagnostic-b${qs(c)}">does the mix change with difficulty? →</a></div>`;
+  }
+}}
+</script>
+</body>
+</html>

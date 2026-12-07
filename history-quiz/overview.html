@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question Bank Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --sand: #F5F0E8; --card: #FFFFFF; --ink: #1C1A16; --ink2: #4A463F; --muted: #6B665E;
+    --line: #E3DCCE; --grid: #EFEAE1; --gold: #80591A; --link: #2558A0; --focus: #2558A0;
+    --history: #2F6DB5; --geography: #B8862A; --flag: #B4552D;
+    --d1: #CFC6B6; --d2: #8F887C; --d3: #3A3833;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--sand); color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: var(--link); font-weight: 600; text-underline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .crumbs { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+  .crumbs a { color: var(--ink2); letter-spacing: .06em; }
+  h1 { font-size: clamp(24px, 4vw, 32px); margin: 6px 0 0; letter-spacing: -.02em; }
+  .meta { font-size: 12px; color: var(--ink2); line-height: 1.5; text-align: right; }
+  .meta b { color: var(--ink); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); }
+  .headline { margin: 16px 0 0; font-size: clamp(16px, 2.2vw, 19px); line-height: 1.4; max-width: 900px; }
+  .headline b { color: var(--flag); }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin: 16px 0 6px; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); }
+  select, button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid #CFC6B6; border-radius: 8px; padding: 8px 10px; min-height: 40px; }
+  button { cursor: pointer; }
+  .active { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 28px; margin: 4px 0 12px; font-size: 12.5px; color: var(--ink2); }
+  .chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--ink); color: var(--sand); }
+  .chip button { min-height: 0; padding: 0 6px; border: 0; background: transparent; color: var(--sand); font-size: 14px; line-height: 1; }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 10px; display: flex; flex-direction: column; min-width: 0; }
+  .kpi.lead { border: 2px solid var(--ink); }
+  .kpi .v { font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .kpi .v.empty { font-size: 15px; font-weight: 600; color: var(--muted); }
+  .kpi .l { font-size: 12.5px; color: var(--ink2); margin-top: 2px; font-weight: 600; }
+  .kpi .c { font-size: 12px; color: var(--ink2); margin-top: 4px; line-height: 1.4; }
+  .scope { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  details.def { margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--ink2); }
+  details.def summary { cursor: pointer; color: var(--link); font-weight: 600; width: fit-content; }
+  details.def p { margin: 4px 0 0; line-height: 1.45; }
+  .kpi a { font-size: 12px; margin-top: 6px; align-self: flex-start; }
+  .row { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-top: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; display: flex; flex-direction: column; }
+  .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+  .card h2 { font-size: 16px; margin: 4px 0 2px; }
+  .sub { font-size: 12.5px; color: var(--ink2); margin: 0 0 8px; line-height: 1.45; }
+  .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .bar-hit { cursor: pointer; outline: none; }
+  .bar-hit:focus-visible { stroke: var(--focus); stroke-width: 3; }
+  .empty-state { border: 1px dashed #CFC6B6; border-radius: 10px; padding: 18px; text-align: center; color: var(--ink2); font-size: 14px; }
+  .empty-state button { margin-top: 10px; }
+  details.table { margin-top: 10px; font-size: 12.5px; }
+  details.table summary { cursor: pointer; color: var(--link); font-weight: 600; }
+  details.table table { border-collapse: collapse; width: 100%; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  details.table th, details.table td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
+  details.table th:first-child, details.table td:first-child { text-align: left; }
+  .tablewrap { overflow-x: auto; max-height: 260px; }
+  .eras { display: flex; flex-direction: column; gap: 8px; }
+  .era { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+  .era.on { border: 2px solid var(--ink); }
+  .era-top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .era-top span { color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .era-bar { display: flex; gap: 2px; height: 14px; }
+  .era-bar span { height: 100%; }
+  .cmp { display: grid; grid-template-columns: 64px 1fr; gap: 4px 10px; align-items: center; font-size: 12.5px; }
+  .cmp .lv { color: var(--ink2); }
+  .cmp .pair { display: flex; flex-direction: column; gap: 3px; padding: 5px 0; }
+  .cmp .b { display: flex; align-items: center; gap: 6px; }
+  .cmp .b span:first-child { height: 14px; border-radius: 0 4px 4px 0; }
+  .cmp .b span:last-child { font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  h3 { font-size: 15px; margin: 22px 0 10px; }
+  .nexts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .nexts .card p { font-size: 13px; color: var(--ink2); margin: 2px 0 0; line-height: 1.45; }
+  .nexts .go { margin-top: auto; padding-top: 10px; font-size: 13px; }
+  .soon { color: var(--muted); font-weight: 600; }
+  .foot { margin-top: 20px; font-size: 12px; color: var(--ink2); line-height: 1.55; }
+  .status { margin: 40px auto; max-width: 520px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+  .status h2 { margin: 0 0 6px; font-size: 18px; }
+  .skeleton { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 16px; }
+  .skeleton div { height: 96px; border-radius: 10px; background: linear-gradient(90deg, #EFEAE1 0%, #F8F4EC 50%, #EFEAE1 100%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #tip { position: fixed; pointer-events: none; z-index: 10; max-width: 260px; background: var(--ink); color: #fff; font-size: 12px; line-height: 1.4; padding: 8px 10px; border-radius: 8px; opacity: 0; transition: opacity .1s; white-space: pre-line; }
+  @media (max-width: 980px) { .kpis, .skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } .row, .nexts { grid-template-columns: 1fr; } .meta { text-align: left; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton div { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="crumbs">Gumbel Quiz · Level 1 overview · <a href="/">Play the quiz</a> · <a href="/dashboard">Data quality</a></div>
+      <h1>Question bank overview</h1>
+    </div>
+    <div class="meta" id="meta">
+      <span class="badge">Snapshot, not live</span> <span class="badge">Synthetic questions</span><br>
+      Data as of <b id="asof">—</b> · source Supabase <b>gumbel_quiz_gold</b>
+    </div>
+  </div>
+
+  <main id="app" aria-busy="true">
+    <div class="status" id="status" role="status">
+      <h2>Loading the question bank…</h2>
+      <p class="sub">Reading the GOLD snapshot.</p>
+      <div class="skeleton" aria-hidden="true"><div></div><div></div><div></div><div></div><div></div></div>
+    </div>
+  </main>
+</div>
+<div id="tip" role="tooltip" aria-hidden="true"></div>
+
+<template id="tpl">
+  <p class="headline" id="headline"></p>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <label>Period (era of the event)<select id="f-era"><option value="">All periods</option></select></label>
+    <label>Category<select id="f-cat"><option value="">All categories</option><option value="history">History</option><option value="geography">Geography</option></select></label>
+    <label>Difficulty<select id="f-dif"><option value="">All levels</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select></label>
+    <button id="f-reset" type="button">Reset filters</button>
+  </div>
+  <div class="active" id="active" role="status" aria-live="polite"></div>
+
+  <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+  <div class="row">
+    <section class="card" aria-labelledby="t-time">
+      <span class="tag">Time trend</span>
+      <h2 id="t-time">Which periods does the history bank cover?</h2>
+      <p class="sub" id="time-sub"></p>
+      <div id="time-body"></div>
+    </section>
+    <section class="card" aria-labelledby="t-cmp">
+      <span class="tag">Comparison</span>
+      <h2 id="t-cmp">History vs geography by difficulty</h2>
+      <p class="sub" id="cmp-sub"></p>
+      <div id="cmp-body"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:12px"><span class="tag">Level 3 · Decision</span><h2>What should change in the question bank?</h2><p class="sub">Three findings ranked into actions, with the first step, its guardrails and what testing showed.</p><div><a id="go-d" href="/decisions">Open decisions →</a></div></section>
+
+  <h3>Where to look next</h3>
+  <div class="nexts">
+    <section class="card"><span class="tag">Diagnostic A · Level 2</span><h2>Where does the modern share come from?</h2><p id="next-cov"></p><div class="go"><a id="go-a" href="/diagnostic-a">Open diagnostic A →</a></div></section>
+    <section class="card"><span class="tag">Diagnostic B · Level 2</span><h2>Does the mix change with difficulty?</h2><p>Compare the period mix of easy, medium and hard questions, and see which centuries and fame tiers drive the difference.</p><div class="go"><a id="go-b" href="/diagnostic-b">Open diagnostic B →</a></div></section>
+    <section class="card"><span class="tag">Diagnostic C · Level 2</span><h2>Is it the date gaps?</h2><p>Test whether hard questions lean modern because they are close calls between dates, and modern events sit close together.</p><div class="go"><a id="go-c" href="/diagnostic-c">Open diagnostic C →</a></div></section>
+    <section class="card"><span class="tag">Data quality</span><h2>Country facts</h2><p>Issues, corrections and the 77 unresolved flags on country facts, reconciled RAW → GOLD.</p><div class="go"><a href="/dashboard">Open data quality →</a></div></section>
+  </div>
+
+  <p class="foot"><b>About this data.</b> The bank holds 1,000,000 <b>synthetic</b> quiz questions generated by the quiz engine; they are not user records. Country facts were checked against public sources; history event dates have no citations here. <b>Period</b> means the era of the historical event a question asks about, not when data was collected. Each chronology question names 4 events and each century question 1, so the time trend counts question–event <b>mentions</b> (1,599,242), not questions. Country KPIs cover the 107 countries of the classic quiz data and do not change with the question filters. There is no earlier snapshot yet, so no change-over-time is shown. No database credentials are used in this page.</p>
+</template>
+
+<script>
+// Wide tables scroll inside their own box: make that box reachable by keyboard and named.
+new MutationObserver(() => document.querySelectorAll('.tablewrap:not([tabindex])').forEach((w) => {
+  w.tabIndex = 0; w.setAttribute('role', 'region');
+  w.setAttribute('aria-label', `${w.closest('section')?.querySelector('h2')?.textContent || 'Data'}: table, scrolls sideways`);
+})).observe(document.body, { childList: true, subtree: true });
+const ERAS = ['Ancient (before 500)', 'Medieval (500–1499)', 'Early modern (1500–1799)', 'Modern (1800+)'];
+const ERA_SPAN = { 'Ancient (before 500)': 'c. 2560 BC – AD 499 (≈3,000 years)', 'Medieval (500–1499)': '500–1499 (1,000 years)', 'Early modern (1500–1799)': '1500–1799 (300 years)', 'Modern (1800+)': '1800–2026 (226 years, still running)' };
+const DIF = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+const DCOL = { 1: 'var(--d1)', 2: 'var(--d2)', 3: 'var(--d3)' };
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n).toLocaleString('en-US');
+const pct = (a, b, d = 1) => (b ? (100 * a / b).toFixed(d) + '%' : '—');
+const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
+const centuryLabel = (c) => (c < 0 ? `${-c}s BC` : c === 0 ? 'AD 1–99' : `${c}s`);
+let BANK, TIME, D;
+
+// ── loading / error (controlled tests: ?simulate=loading or ?simulate=error) ──
+async function load() {
+  const sim = new URLSearchParams(location.search).get('simulate');
+  try {
+    if (sim === 'loading') await new Promise(() => {});           // stays in the loading state
+    if (sim === 'error') throw new Error('Simulated network error');
+    const r = await fetch('/overview-data.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    D = await r.json();
+  } catch (e) {
+    $('app').setAttribute('aria-busy', 'false');
+    $('status').innerHTML = `<h2>The question bank could not be loaded</h2><p class="sub">${esc(e.message)}. No figures are shown, rather than showing zeros that could be mistaken for real values.</p><button type="button" id="retry">Try again</button>`;
+    $('retry').onclick = () => { const u = new URL(location.href); u.searchParams.delete('simulate'); location.href = u.toString(); };
+    $('retry').focus();
+    return;
+  }
+  BANK = D.bank.map((r) => ({ cat: r[0], type: r[1], dif: r[2], n: r[3] }));
+  TIME = D.timeline.map((r) => ({ c: r[0], era: r[1], dif: r[2], events: r[3], n: r[4] }));
+  $('asof').textContent = new Date(D.snapshot).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+  $('app').innerHTML = $('tpl').innerHTML;
+  $('app').setAttribute('aria-busy', 'false');
+  init();
+}
+
+function init() {
+  $('f-era').innerHTML += ERAS.map((e) => `<option>${esc(e)}</option>`).join('');
+  const qs = new URLSearchParams(location.search);
+  [['f-cat', 'category'], ['f-dif', 'difficulty'], ['f-era', 'era']].forEach(([id, k]) => { const v = qs.get(k); if (v && [...$(id).options].some((o) => o.value === v)) $(id).value = v; });
+  ['f-cat', 'f-dif', 'f-era'].forEach((id) => $(id).addEventListener('change', render));
+  $('f-reset').addEventListener('click', () => { ['f-cat', 'f-dif', 'f-era'].forEach((id) => ($(id).value = '')); render(); $('f-era').focus(); });
+  render();
+}
+
+const state = () => ({ cat: $('f-cat').value, dif: +$('f-dif').value || 0, era: $('f-era').value });
+function syncUrl(s) {
+  const p = new URLSearchParams();
+  if (s.era) p.set('era', s.era); if (s.cat) p.set('category', s.cat); if (s.dif) p.set('difficulty', s.dif);
+  try { history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : '')); } catch (e) { /* some previews */ }
+}
+const clearOne = (id) => { $(id).value = ''; render(); };
+
+// One shared scope: history-mention figures use difficulty + period; question counts use category + difficulty
+// (questions have no era); country figures use no question filter. Each card says which applies.
+function scope(s) {
+  const mentions = TIME.filter((t) => (!s.dif || t.dif === s.dif));
+  const inPeriod = mentions.filter((t) => !s.era || t.era === s.era);
+  const historyOff = s.cat === 'geography';
+  return { mentions, inPeriod, historyOff };
+}
+
+function render() {
+  const s = state(); syncUrl(s);
+  const chips = [
+    s.era && ['f-era', `Period: ${s.era}`], s.cat && ['f-cat', `Category: ${s.cat === 'history' ? 'History' : 'Geography'}`], s.dif && ['f-dif', `Difficulty: ${DIF[s.dif]}`],
+  ].filter(Boolean);
+  $('active').innerHTML = chips.length
+    ? `<span>Showing:</span>${chips.map(([id, t]) => `<span class="chip">${esc(t)}<button type="button" aria-label="Remove filter ${esc(t)}" data-clear="${id}">×</button></span>`).join('')}`
+    : '<span>Showing: all periods · all categories · all levels</span>';
+  $('active').querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => { clearOne(b.dataset.clear); $(b.dataset.clear).focus(); }));
+  renderHeadline(s); renderKpis(s); renderTimeline(s); renderCmp(s);
+  const all = sum(TIME, (t) => t.n), modern = sum(TIME.filter((t) => t.era === 'Modern (1800+)'), (t) => t.n);
+  $('next-cov').textContent = `${pct(modern, all)} of history mentions concern events after 1800. Is that because there are more modern events, or because each one is reused more?`;
+  // the diagnostics inherit the current period and difficulty (category is History there)
+  const p = new URLSearchParams(); if (s.era) p.set('era', s.era); if (s.dif) p.set('difficulty', s.dif); if (s.cat) p.set('category', s.cat);
+  $('go-a').href = '/diagnostic-a?' + p; $('go-b').href = '/diagnostic-b?' + p; $('go-c').href = '/diagnostic-c?' + p;
+}
+
+function renderHeadline(s) {
+  const { mentions, historyOff } = scope(s);
+  if (historyOff) { $('headline').textContent = 'Geography questions have no historical period. Set Category to History or All categories to see how the bank covers time.'; return; }
+  const modern = sum(mentions.filter((t) => t.era === 'Modern (1800+)'), (t) => t.n), total = sum(mentions, (t) => t.n);
+  $('headline').innerHTML = `<b>${pct(modern, total)}</b> of history-question mentions concern events after 1800${s.dif ? ` (${DIF[s.dif]} questions)` : ''}. For comparison, 41 of the 82 events in the bank (50.0%) are after 1800.`;
+}
+
+function kpiCard({ value, empty, label, comp, scopeText, def, link, lead }) {
+  return `<article class="kpi${lead ? ' lead' : ''}">
+    <div class="v${empty ? ' empty' : ''}">${value}</div><div class="l">${label}</div>
+    <div class="c">${comp}</div><div class="scope">${scopeText}</div>
+    <details class="def"><summary>Definition</summary><p>${def}</p></details>${link ? `<a href="${link[0]}">${link[1]}</a>` : ''}</article>`;
+}
+
+function renderKpis(s) {
+  const { mentions, inPeriod, historyOff } = scope(s);
+  const totalM = sum(mentions, (t) => t.n), periodM = sum(inPeriod, (t) => t.n);
+  const modern = sum(mentions.filter((t) => t.era === 'Modern (1800+)'), (t) => t.n);
+  const rows = BANK.filter((r) => (!s.cat || r.cat === s.cat) && (!s.dif || r.dif === s.dif));
+  const total = sum(rows, (r) => r.n), hist = sum(rows.filter((r) => r.cat === 'history'), (r) => r.n);
+  const byDif = [1, 2, 3].map((d) => sum(BANK.filter((r) => (!s.cat || r.cat === s.cat) && r.dif === d), (r) => r.n));
+  const difTotal = sum(byDif, (x) => x);
+  const C = D.countries;
+  const periodCard = historyOff
+    ? { value: 'No history questions in this selection', empty: true, label: s.era ? `Share of mentions in ${s.era}` : 'History mentions after 1800', comp: 'Geography questions have no period. Switch Category to History or All.' }
+    : s.era
+      ? { value: pct(periodM, totalM), label: `Share of mentions in ${s.era}`, comp: `${fmt(periodM)} of ${fmt(totalM)} mentions · period spans ${ERA_SPAN[s.era]}` }
+      : { value: pct(modern, totalM), label: 'History mentions after 1800', comp: `vs <b>${pct(totalM - modern, totalM)}</b> before 1800 · ${fmt(totalM)} mentions` };
+  $('kpis').innerHTML = [
+    kpiCard({ ...periodCard, lead: true, scopeText: 'Filtered by: period · difficulty', link: [`/diagnostic-a?${new URLSearchParams(Object.entries({ era: s.era, difficulty: s.dif || '', category: s.cat }).filter(([, v]) => v))}`, 'Why? Diagnose this →'],
+      def: 'Question–event mentions in the selected period ÷ all mentions in the selection. A chronology question names 4 events, a century question 1. Unit: % of mentions.' }),
+    kpiCard({ value: fmt(total), label: 'Questions in the bank', scopeText: 'Filtered by: category · difficulty (questions have no period)',
+      comp: `history <b>${pct(hist, total)}</b> · geography <b>${pct(total - hist, total)}</b> · no earlier snapshot to compare`,
+      def: 'Count of generated questions in the 1,000,000-question bank matching the category and difficulty filters. Unit: questions.' }),
+    kpiCard({ value: byDif.map((v) => Math.round(100 * v / difTotal)).join(' / '), label: 'Easy / medium / hard, % of questions', scopeText: 'Filtered by: category',
+      comp: `exact ${byDif.map((v) => (100 * v / difTotal).toFixed(2)).join(' / ')} · <b>target 33.3 each</b> (build rule)`,
+      def: 'Share of questions at each level. The target is documented in build-db.mjs: each question type is filled aiming for a third per difficulty. Unit: % of questions.' }),
+    kpiCard({ value: pct(C.clean, C.total), label: 'Countries usable as clean facts', scopeText: 'Not filtered (country data)',
+      comp: `<b>${C.clean} of ${C.total}</b> classic-quiz countries have 0 open quality flags`, link: ['/dashboard', 'Data quality →'],
+      def: 'Countries in gumbel_quiz_gold.country_profile with dq_flags = 0 ÷ all 107 countries. Unit: % of countries.' }),
+    kpiCard({ value: fmt(C.flags), label: 'Open quality flags', scopeText: 'Not filtered (country data)',
+      comp: `on <b>${C.flagged} of ${C.total}</b> countries (missing continent or area, ambiguous currency)`, link: ['/dashboard', 'Data quality →'],
+      def: 'Sum of dq_flags in gumbel_quiz_gold.country_profile. A country can carry more than one flag. Unit: flags.' }),
+  ].join('');
+}
+
+function renderTimeline(s) {
+  const body = $('time-body');
+  if (s.cat === 'geography') {
+    $('time-sub').textContent = 'Event mentions per century · filtered by: period · difficulty';
+    body.innerHTML = '<div class="empty-state" role="status"><b>No timeline for geography.</b><br>Geography questions are not tied to historical events, so there is nothing to plot for this selection.<br><button type="button" id="to-hist">Show history questions</button></div>';
+    $('to-hist').onclick = () => { $('f-cat').value = 'history'; render(); };
+    return;
+  }
+  const difs = s.dif ? [s.dif] : [1, 2, 3];
+  const cents = [-2600]; for (let c = -800; c <= 2000; c += 100) cents.push(c);
+  const data = cents.map((c) => {
+    const rows = TIME.filter((t) => t.c === c && difs.includes(t.dif));
+    return { c, era: rows[0]?.era || null, events: rows[0]?.events || 0, seg: difs.map((d) => ({ d, n: sum(rows.filter((r) => r.dif === d), (r) => r.n) })) };
+  });
+  const tot = (d) => sum(d.seg, (x) => x.n);
+  const all = sum(data, tot);
+  const max = Math.max(...data.map(tot));
+  const W = 760, H = 250, padL = 44, padB = 26, padT = 8, gap = 2, breakW = 16, bw = (W - padL - breakW) / data.length;
+  const y = (v) => padT + (H - padT - padB) * (1 - v / max);
+  const top = data.reduce((a, b) => (tot(b) > tot(a) ? b : a));
+  const periodShare = s.era ? sum(data.filter((d) => d.era === s.era), tot) : null;
+  $('time-sub').innerHTML = `Question–event mentions per century of the event · ${s.dif ? DIF[s.dif] + ' only' : 'stacked by difficulty'} · unit: mentions · filtered by: period (highlight) · difficulty`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="group" aria-labelledby="t-time" aria-describedby="time-summary">`;
+  [0, 100000, 200000, 300000, 400000, 500000, 600000].filter((t) => t <= max * 1.02).forEach((t) => {
+    svg += `<line x1="${padL}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${padL - 6}" y="${y(t) + 4}" font-size="10" fill="var(--muted)" text-anchor="end">${t ? t / 1000 + 'k' : 0}</text>`;
+  });
+  data.forEach((d, i) => {
+    const x = padL + i * bw + (i > 0 ? breakW : 0);
+    const dim = s.era && d.era !== s.era;
+    let yy = y(0);
+    d.seg.forEach((sg) => {
+      if (!sg.n) return;
+      const h = (H - padT - padB) * sg.n / max;
+      svg += `<rect x="${x + 1}" y="${yy - h + gap / 2}" width="${bw - 2}" height="${Math.max(h - gap, 0.5)}" fill="${DCOL[sg.d]}" opacity="${dim ? 0.22 : 1}" aria-hidden="true"/>`;
+      yy -= h;
+    });
+    const label = d.era ? `${centuryLabel(d.c)}, ${d.era}: ${fmt(tot(d))} mentions, ${d.events} event${d.events === 1 ? '' : 's'}${d.c === 2000 ? ' (partial century)' : ''}. Press Enter to ${s.era === d.era ? 'clear' : 'filter to'} this period.` : `${centuryLabel(d.c)}: no events in the bank.`;
+    svg += `<rect class="bar-hit" ${d.era ? 'tabindex="0" role="button"' : ''} data-era="${d.era ? esc(d.era) : ''}" aria-label="${esc(label)}" data-tip="${esc(label.replace(/ Press Enter.*$/, ''))}" x="${x}" y="${padT}" width="${bw}" height="${H - padT - padB}" fill="transparent"/>`;
+    const TICK = { '-2600': '2600 BC', '-500': '500 BC', '0': 'AD 1', '500': '500', '1000': '1000', '1500': '1500', '1900': '1900s' };
+    if (TICK[d.c]) svg += `<text x="${x + bw / 2}" y="${H - 8}" font-size="10" fill="var(--muted)" text-anchor="middle" aria-hidden="true">${TICK[d.c]}</text>`;
+  });
+  svg += `<line x1="${padL}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><text x="${padL + bw + breakW / 2}" y="${y(0) + 4}" font-size="11" fill="var(--muted)" text-anchor="middle" aria-hidden="true">//</text></svg>`;
+  const eraRows = ERAS.map((e) => { const rows = data.filter((d) => d.era === e); const m = sum(rows, tot), ev = sum(rows, (d) => d.events); return { e, m, ev }; });
+  body.innerHTML = `<div class="legend" aria-hidden="true">${difs.map((d) => `<span><i style="background:${DCOL[d]}"></i>${DIF[d]}</span>`).join('')}</div>${svg}
+    <p class="note" id="time-summary">Summary: the peak is the ${centuryLabel(top.c)} with ${pct(tot(top), all)} of mentions${s.era ? `; ${s.era} holds ${pct(periodShare, all)}` : ''}. Bars from the 2600s BC are separated by an axis break (//). The <b>2000s are a partial century</b> (2000–2026, one event), and eras have very different lengths, so compare shares rather than totals. Click or press Enter on a century to filter its period.</p>
+    <details class="table"><summary>Show data table (by period)</summary><div class="tablewrap"><table>
+      <thead><tr><th scope="col">Period</th><th scope="col">Years covered</th><th scope="col">Events</th><th scope="col">Mentions</th><th scope="col">Share</th><th scope="col">Mentions per event</th></tr></thead>
+      <tbody>${eraRows.map((r) => `<tr${s.era === r.e ? ' style="font-weight:700"' : ''}><td>${esc(r.e)}</td><td>${ERA_SPAN[r.e]}</td><td>${r.ev}</td><td>${fmt(r.m)}</td><td>${pct(r.m, all)}</td><td>${fmt(Math.round(r.m / r.ev))}</td></tr>`).join('')}</tbody>
+    </table></div></details>`;
+  // Phones: 30 century bars in ~340px make the labels ~4px tall. Show one readable bar per period instead.
+  if (body.clientWidth < 560) {
+    $('time-sub').textContent = `Question–event mentions per period of the event · ${s.dif ? DIF[s.dif] + ' only' : 'split by difficulty'} · unit: mentions and % of all · filtered by: period · difficulty`;
+    const maxE = Math.max(...eraRows.map((r) => r.m));
+    body.innerHTML = `<div class="legend" aria-hidden="true">${difs.map((d) => `<span><i style="background:${DCOL[d]}"></i>${DIF[d]}</span>`).join('')}</div>
+      <div class="eras" role="group" aria-label="Mentions by period">${eraRows.map((r) => {
+        const segs = difs.map((d) => { const n = sum(data.filter((x) => x.era === r.e), (x) => x.seg.find((g) => g.d === d)?.n || 0); return `<span style="width:${(100 * n / maxE).toFixed(1)}%;background:${DCOL[d]}"></span>`; }).join('');
+        const on = s.era === r.e;
+        return `<button type="button" class="era${on ? ' on' : ''}" data-era="${esc(r.e)}" aria-pressed="${on}" aria-label="${esc(`${r.e}: ${fmt(r.m)} mentions, ${pct(r.m, all)} of all. ${on ? 'Press to clear this period.' : 'Press to filter to this period.'}`)}">
+          <span class="era-top"><b>${esc(r.e)}</b><span>${pct(r.m, all)} · ${fmt(r.m)}</span></span><span class="era-bar">${segs}</span></button>`;
+      }).join('')}</div>
+      <p class="note" id="time-summary">Summary: Modern (1800+) holds ${pct(eraRows[3].m, all)} of mentions; the 1900s alone ${pct(tot(data.find((d) => d.c === 1900)), all)}. The <b>2000s are a partial century</b> (2000–2026, one event), and periods have very different lengths, so compare shares rather than totals. Tap a period to filter it. On a wider screen the chart shows each century.</p>`;
+    body.querySelectorAll('.era').forEach((b) => b.addEventListener('click', () => { $('f-era').value = $('f-era').value === b.dataset.era ? '' : b.dataset.era; render(); [...document.querySelectorAll('.era')].find((x) => x.dataset.era === b.dataset.era)?.focus(); }));
+    return;
+  }
+  const toggle = (el) => { if (el.dataset.era) { $('f-era').value = $('f-era').value === el.dataset.era ? '' : el.dataset.era; render(); const again = [...document.querySelectorAll('.bar-hit')].find((b) => b.dataset.era === el.dataset.era); if (again) again.focus(); } };
+  body.querySelectorAll('.bar-hit').forEach((b) => {
+    b.addEventListener('click', () => toggle(b));
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(b); } });
+  });
+}
+
+function renderCmp(s) {
+  const cats = s.cat ? [s.cat] : ['history', 'geography'];
+  $('cmp-sub').textContent = `Share of each category's questions at each level · unit: % of category · filtered by: category (difficulty highlights a level) · target 33.3% each`;
+  const share = (cat) => { const t = sum(BANK.filter((r) => r.cat === cat), (r) => r.n); return [1, 2, 3].map((d) => sum(BANK.filter((r) => r.cat === cat && r.dif === d), (r) => r.n) / t); };
+  const sh = Object.fromEntries(cats.map((c) => [c, share(c)]));
+  const name = (c) => (c === 'history' ? 'History' : 'Geography');
+  $('cmp-body').innerHTML = `<div class="legend" aria-hidden="true">${cats.map((c) => `<span><i style="background:var(--${c})"></i>${name(c)}</span>`).join('')}</div>
+    <div class="cmp" aria-hidden="true">${[1, 2, 3].map((d, i) => `<div class="lv" style="${s.dif && s.dif !== d ? 'opacity:.35' : ''}">${DIF[d]}</div><div class="pair" style="${s.dif && s.dif !== d ? 'opacity:.35' : ''}">` +
+      cats.map((c) => `<div class="b" data-tip="${esc(`${name(c)} · ${DIF[d]}: ${(sh[c][i] * 100).toFixed(2)}% of the category`)}"><span style="width:${(sh[c][i] / 0.5 * 70).toFixed(1)}%;background:var(--${c})"></span><span>${name(c)} ${(sh[c][i] * 100).toFixed(1)}%</span></div>`).join('') + '</div>').join('')}</div>
+    <p class="note">Summary: ${cats.map((c) => `${name(c)} ${sh[c].map((v) => (v * 100).toFixed(1)).join(' / ')}%`).join('; ')} (easy / medium / hard). Both are within 0.1 points of the 33.3% target, so gaps in the bank are about era and type, not difficulty.</p>
+    <details class="table"><summary>Show data table</summary><div class="tablewrap"><table>
+      <thead><tr><th scope="col">Category</th><th scope="col">Easy</th><th scope="col">Medium</th><th scope="col">Hard</th><th scope="col">Questions</th></tr></thead>
+      <tbody>${cats.map((c) => `<tr><td>${name(c)}</td>${sh[c].map((v) => `<td>${(v * 100).toFixed(2)}%</td>`).join('')}<td>${fmt(sum(BANK.filter((r) => r.cat === c), (r) => r.n))}</td></tr>`).join('')}</tbody>
+    </table></div></details>`;
+}
+
+const tip = $('tip');
+document.addEventListener('mousemove', (e) => {
+  const t = e.target.closest && e.target.closest('[data-tip]');
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.textContent = t.getAttribute('data-tip');
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 280) + 'px';
+  tip.style.top = (e.clientY + 14) + 'px';
+  tip.style.opacity = 1;
+});
+// re-draw the time trend when the window crosses the phone width (e.g. rotating a phone)
+let lastNarrow = null;
+addEventListener('resize', () => { const el = $('time-body'); if (!el || !BANK) return; const n = el.clientWidth < 560; if (n !== lastNarrow) { lastNarrow = n; renderTimeline(state()); } });
+load();
+</script>
+</body>
+</html>

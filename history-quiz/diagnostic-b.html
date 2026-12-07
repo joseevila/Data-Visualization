@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic B · Mix by Difficulty</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/diag.css">
+</head>
+<body>
+<main class="wrap" id="app" aria-busy="true"></main>
+<script type="module">
+import { ERAS, SHORT, ECOL, DIF, DCOL, TIER, $, fmt, pct, esc, sum, yearLabel, centuryLabel, cap, loadData, context, qs, header, filterBar, wireFilters, chips, mentionsOf, geographyGate } from '/diag.js';
+
+const app = $('app');
+const D = await loadData(app);
+if (D) {
+  const c = context();
+  if (geographyGate(app, c, 'b', 'Does the period mix change with difficulty?', 'Harder questions lean more modern. Where along the timeline does that shift happen, and what is it associated with?', D.snapshot)) { app.setAttribute('aria-busy', 'false'); } else {
+  app.innerHTML = header(c, 'b', 'Does the period mix change with difficulty?',
+    'Harder questions lean more modern. Where along the timeline does that shift happen, and what is it associated with?', D.snapshot)
+    + filterBar(c)
+    + `<section class="card" aria-labelledby="t1"><span class="tag">Pattern by level</span><h2 id="t1">Period mix at each difficulty</h2><p class="sub" id="s1"></p><div id="c1"></div></section>
+      <div class="grid2" style="margin-top:12px">
+        <section class="card" aria-labelledby="t2"><span class="tag">Where along the timeline</span><h2 id="t2">Hard minus easy, by century</h2><p class="sub">Diverging bars · unit: percentage points (hard share − easy share) · 0 = same share at both levels · centuries with events only</p><div id="c2"></div></section>
+        <section class="card" aria-labelledby="t3"><span class="tag">Possible explanation (association)</span><h2 id="t3">Famous vs less famous events at each level</h2><p class="sub">Grouped bars · unit: mentions · fame tier of the event (from the fact base) × difficulty</p><div id="c3"></div></section>
+      </div>
+      <section class="card" aria-labelledby="t5"><span class="tag">Testing an explanation</span><h2 id="t5">Does fame explain why hard questions lean modern?</h2>
+        <p class="sub">Comparison that could contradict it: the Modern share at each level <b>within the same fame tier</b> · unit: % of that tier's mentions at that level · population: events per tier shown</p><div id="c5"></div></section>
+      <section class="card" aria-labelledby="t4"><span class="tag">Detail</span><h2 id="t4"></h2><p class="sub" id="s4"></p><div id="c4"></div></section>
+      <p class="foot">Same definitions as the overview: a <b>mention</b> is one event named in one question; <b>period</b> is the era of the event; each level has about 533,000 mentions, so shares are comparable across levels. Category is History only.</p>`;
+  app.setAttribute('aria-busy', 'false');
+  wireFilters(c, render);
+  render();
+  const focusLvl = new URLSearchParams(location.search).get('focus');
+  if (['1', '2', '3'].includes(focusLvl)) $('c1').querySelector(`[data-d="${focusLvl}"]`)?.focus();
+
+  function render() {
+    chips(c);
+    const ev = D.events;
+    const lvlTotal = [1, 2, 3].map((d) => sum(ev, (e) => e.m[d - 1]));
+    const share = (d, era) => 100 * sum(ev.filter((e) => e.era === era), (e) => e.m[d - 1]) / lvlTotal[d - 1];
+
+    // 1 · 100% stacked bars; click a level to select it
+    $('s1').textContent = '100% stacked bars · unit: % of mentions at that level · denominators shown on the right · click a level to select it';
+    $('c1').innerHTML = `<div class="legend" aria-hidden="true">${ERAS.map((e) => `<span><i style="background:${ECOL[e]}"></i>${SHORT[e]}</span>`).join('')}</div>
+      <div class="rows">${[1, 2, 3].map((d) => `<button type="button" class="row${c.dif === d ? ' on' : ''}" data-d="${d}" aria-pressed="${c.dif === d}"
+          aria-label="${esc(`${DIF[d]}: ${ERAS.map((e) => `${SHORT[e]} ${share(d, e).toFixed(1)}%`).join(', ')} of ${fmt(lvlTotal[d - 1])} mentions. Press to ${c.dif === d ? 'clear' : 'select'} this level.`)}">
+          <span class="name">${DIF[d]}<small>of ${fmt(lvlTotal[d - 1])} mentions</small></span>
+          <span class="stack" aria-hidden="true">${ERAS.map((e, j) => `<span class="${c.era && c.era !== e ? 'dim' : ''}${share(d, e) < 12 ? ' thin' : ''}" style="flex:${share(d, e).toFixed(2)};background:${ECOL[e]};color:${j >= 2 ? '#fff' : 'var(--ink)'}">${share(d, e).toFixed(1)}%</span>`).join('')}</span></button>`).join('')}</div>
+      <p class="note">Summary: the Modern share rises from <b>${share(1, ERAS[3]).toFixed(1)}%</b> (easy) to <b>${share(2, ERAS[3]).toFixed(1)}%</b> (medium) and <b>${share(3, ERAS[3]).toFixed(1)}%</b> (hard), while Ancient falls from ${share(1, ERAS[0]).toFixed(1)}% to ${share(3, ERAS[0]).toFixed(1)}%.${c.era ? ` Highlighted: ${esc(c.era)}.` : ''}</p>
+      <p class="drill"><span>Open the records (questions with a ${SHORT[c.era || ERAS[3]]} event):</span> ${[1, 2, 3].map((d) => `<a class="btn" data-drill="${d}" href="/detail${qs(c, { view: 'b', seg: c.era ? '' : ERAS[3], lvl: c.dif === d ? '' : d })}">${DIF[d]} · ${share(d, c.era || ERAS[3]).toFixed(1)}% →</a>`).join(' ')}</p>`;
+    $('c1').querySelectorAll('.row').forEach((b) => (b.onclick = () => { $('f-dif').value = c.dif === +b.dataset.d ? '' : b.dataset.d; $('f-dif').dispatchEvent(new Event('change')); $('c1').querySelector(`[data-d="${b.dataset.d}"]`)?.focus(); }));
+
+    // 2 · hard − easy by century
+    const cents = [...new Set(ev.map((e) => e.cent))].sort((a, b) => a - b);
+    const diff = cents.map((ct) => { const l = ev.filter((e) => e.cent === ct); return { ct, era: l[0].era, v: 100 * sum(l, (e) => e.m[2]) / lvlTotal[2] - 100 * sum(l, (e) => e.m[0]) / lvlTotal[0] }; });
+    const maxAbs = Math.max(...diff.map((x) => Math.abs(x.v)));
+    $('c2').innerHTML = `<div class="rows" role="list">${diff.map((x) => `<div role="listitem" class="row${c.era && c.era !== x.era ? ' dim' : ''}" style="grid-template-columns:80px 1fr 1fr;padding:2px 8px">
+        <span class="name" style="font-weight:500">${centuryLabel(x.ct)}</span>
+        <span style="display:flex;justify-content:flex-end;align-items:center;gap:4px">${x.v < 0 ? `<span style="font-size:11px">${x.v.toFixed(1)}</span><span style="height:11px;width:${(90 * -x.v / maxAbs).toFixed(1)}%;background:var(--d2);border-radius:3px 0 0 3px"></span>` : ''}</span>
+        <span style="display:flex;align-items:center;gap:4px;border-left:1px solid var(--ink2)">${x.v >= 0 ? `<span style="height:11px;width:${(90 * x.v / maxAbs).toFixed(1)}%;background:var(--rust);border-radius:0 3px 3px 0"></span><span style="font-size:11px">+${x.v.toFixed(1)}</span>` : ''}</span></div>`).join('')}</div>
+      <p class="note">Summary: the biggest gains for hard questions are the ${diff.slice().sort((a, b) => b.v - a.v).slice(0, 2).map((x) => `${centuryLabel(x.ct)} (+${x.v.toFixed(1)})`).join(' and ')}; the biggest losses are the ${diff.slice().sort((a, b) => a.v - b.v).slice(0, 2).map((x) => `${centuryLabel(x.ct)} (${x.v.toFixed(1)})`).join(' and ')}.</p>`;
+
+    // 3 · fame tier × difficulty
+    const tierM = [1, 2, 3].map((t) => [1, 2, 3].map((d) => sum(ev.filter((e) => e.tier === t), (e) => e.m[d - 1])));
+    const tMax = Math.max(...tierM.flat());
+    const modernTier = [1, 2, 3].map((t) => ev.filter((e) => e.tier === t && e.era === ERAS[3]).length);
+    $('c3').innerHTML = `<div class="legend" aria-hidden="true">${[1, 2, 3].map((d) => `<span><i style="background:${DCOL[d]}"></i>${DIF[d]}</span>`).join('')}</div>
+      <div class="rows">${[1, 2, 3].map((t) => `<div class="row" style="padding:4px 8px"><span class="name">${TIER[t]}<small>${ev.filter((e) => e.tier === t).length} events · ${modernTier[t - 1]} Modern</small></span>
+        <span class="bars">${[1, 2, 3].map((d) => `<span class="bar${c.dif && c.dif !== d ? ' dim' : ''}"><span style="width:${(70 * tierM[t - 1][d - 1] / tMax).toFixed(1)}%;background:${DCOL[d]}"></span><span>${fmt(tierM[t - 1][d - 1])}</span></span>`).join('')}</span></div>`).join('')}</div>
+      <p class="note">Observed: hard questions use famous (tier 1) events much less (${fmt(tierM[0][2])} vs ${fmt(tierM[0][0])} easy mentions) and tier 2–3 events more. Whether this explains the modern shift is tested below.</p>`;
+
+    // 5 · hypothesis test: Modern share by level WITHIN each fame tier, plus time coverage (date density)
+    const modernShare = (t, d) => { const l = ev.filter((e) => e.tier === t); return 100 * sum(l.filter((e) => e.era === ERAS[3]), (e) => e.m[d - 1]) / sum(l, (e) => e.m[d - 1]); };
+    const within = [1, 2, 3].map((t) => ({ t, n: ev.filter((e) => e.tier === t).length, nm: ev.filter((e) => e.tier === t && e.era === ERAS[3]).length, s: [1, 2, 3].map((d) => modernShare(t, d)) }));
+    const risesEverywhere = within.every((w) => w.s[2] > w.s[0]);
+    const sorted = [...ev].sort((a, b) => a.year - b.year);
+    const gaps = sorted.map((e, i) => Math.min(i > 0 ? e.year - sorted[i - 1].year : Infinity, i < sorted.length - 1 ? sorted[i + 1].year - e.year : Infinity));
+    const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+    const cover = ERAS.map((era) => { const idx = sorted.map((e, i) => (e.era === era ? i : -1)).filter((i) => i >= 0); const ys = idx.map((i) => sorted[i].year); return { era, n: idx.length, from: Math.min(...ys), to: Math.max(...ys), gap: median(idx.map((i) => gaps[i])) }; });
+    $('c5').innerHTML = `<div class="tablewrap"><table>
+        <thead><tr><th scope="col">Fame tier</th><th scope="col">Events (Modern)</th><th scope="col">Modern share · easy</th><th scope="col">medium</th><th scope="col">hard</th><th scope="col">Hard − easy</th></tr></thead>
+        <tbody>${within.map((w) => `<tr><td>${TIER[w.t]}</td><td>${w.n} (${w.nm})</td>${w.s.map((v) => `<td>${v.toFixed(1)}%</td>`).join('')}<td><b>+${(w.s[2] - w.s[0]).toFixed(1)} pts</b></td></tr>`).join('')}</tbody>
+      </table></div>
+      <p class="note"><b>Result:</b> ${risesEverywhere ? 'the Modern share rises from easy to hard <b>inside every tier</b>, even among the most famous events' : 'the Modern share does not rise in every tier'} (tier 1: ${within[0].s[0].toFixed(1)}% → ${within[0].s[2].toFixed(1)}%). So fame alone ${risesEverywhere ? '<b>cannot</b> explain the pattern; this is the counterexample' : 'may explain part of it'}.</p>
+      <h3 style="font-size:13.5px;margin:16px 0 6px">Time coverage: a factor visible in the data</h3>
+      <div class="tablewrap"><table>
+        <thead><tr><th scope="col">Period</th><th scope="col">Events</th><th scope="col">Years covered</th><th scope="col">Events per century</th><th scope="col">Median gap to nearest event</th></tr></thead>
+        <tbody>${cover.map((r) => `<tr><td>${esc(r.era)}</td><td>${r.n}</td><td>${yearLabel(r.from)} – ${yearLabel(r.to)}</td><td>${(100 * r.n / Math.max(r.to - r.from, 1)).toFixed(1)}</td><td>${r.gap} years</td></tr>`).join('')}</tbody>
+      </table></div>
+      <div class="assoc"><b>Observed:</b> the Modern share rises with difficulty (${share(1, ERAS[3]).toFixed(1)}% → ${share(3, ERAS[3]).toFixed(1)}%), and it rises within every fame tier. Modern events are packed close together (median ${cover[3].gap} years apart vs ${cover[0].gap} for Ancient).<br>
+        <b>Possible explanation (hypothesis, not shown):</b> questions whose events are close in time are rated harder, so densely packed modern events end up in hard questions more often. The quiz generator's own rule supports this: a chronology question gets more difficulty points when the gap between the two earliest (or latest) events is under 50 years.<br>
+        <b>Limitation:</b> the bank is generated, so this describes the generator, not learners; event counts per period are small (12–41).<br>
+        <b>Next evidence needed:</b> compare the Modern share by date-gap band at the same level, or regenerate the bank with the date-gap rule switched off and see if the shift disappears. <a href="/diagnostic-c${qs(c)}">The first test is in view C →</a></div>`;
+
+    // 4 · detail: events at the selected level and period → event record
+    const d = c.dif || 3;
+    const list = ev.filter((e) => !c.era || e.era === c.era).sort((a, b) => b.m[d - 1] - a.m[d - 1]);
+    $('t4').textContent = `Events in ${DIF[d].toLowerCase()} questions${c.era ? ` · ${SHORT[c.era]}` : ''}`;
+    $('s4').textContent = `${list.length} events · ranked by mentions at the ${DIF[d].toLowerCase()} level${c.dif ? '' : ' (Hard shown by default; choose a level above)'} · click an event for its record`;
+    $('c4').innerHTML = list.length ? `<div class="tablewrap"><table>
+        <thead><tr><th scope="col">Event</th><th scope="col">Year</th><th scope="col">Period</th><th scope="col">Tier</th><th scope="col">${DIF[d]} mentions</th><th scope="col">Hard − easy</th></tr></thead>
+        <tbody>${list.slice(0, 12).map((e) => `<tr><td><a href="/detail${qs(c, { view: 'a', from: 'b', lvl: c.dif ? '' : 3, id: e.id })}">${esc(cap(e.desc))}</a></td><td>${yearLabel(e.year, e.approx)}</td><td>${SHORT[e.era]}</td><td>${e.tier}</td><td>${fmt(e.m[d - 1])}</td><td>${(e.m[2] - e.m[0] >= 0 ? '+' : '') + fmt(e.m[2] - e.m[0])}</td></tr>`).join('')}</tbody>
+      </table></div>${list.length > 12 ? `<p class="note">Showing 12 of ${list.length}.</p>` : ''}` : '<div class="empty-state">No events match this selection.</div>';
+  }
+}}
+</script>
+</body>
+</html>

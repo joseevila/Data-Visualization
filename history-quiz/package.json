@@ -1,0 +1,1 @@
+{ "name": "nenquiz-history", "private": true, "type": "module", "scripts": { "build-db": "node build-db.mjs" } }
