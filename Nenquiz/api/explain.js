@@ -35,9 +35,9 @@ export default async function handler(req, res) {
   const system = 'You are a concise history and geography tutor inside a quiz game. ' +
     (short
       ? 'In ONE sentence of at most 18 words, say why the correct answer is right. Give the deciding fact only. '
-      : 'The player wants to understand more. In 4 to 6 simple sentences (under 130 words): why the correct answer is right, ' +
-        (wasRight ? '' : 'why their choice is wrong, ') + 'and a little background that helps remember it. ') +
-    'Use only the reference fact and well-established knowledge. If unsure of a detail, leave it out. Plain text, no lists.';
+      : 'The player wants to understand more. Write 3 or 4 short bullet points, one per line, each starting with "- " and at most 16 words: why the correct answer is right, ' +
+        (wasRight ? '' : 'why their choice is wrong, ') + 'and a little background that helps remember it. No introduction or closing line. ') +
+    'Use only the reference fact and well-established knowledge. If unsure of a detail, leave it out. Plain text, no markdown headings or bold.';
   const messages = [
     { role: 'system', content: system },
     {
@@ -66,7 +66,9 @@ export default async function handler(req, res) {
         continue;
       }
       const data = await r.json();
-      const text = clean(stripThinking(data?.choices?.[0]?.message?.content || ''), 700);
+      const raw = stripThinking(data?.choices?.[0]?.message?.content || '');
+      // keep line breaks so the bullet points survive
+      const text = raw.split('\n').map((l) => clean(l.replace(/\*\*/g, ''), 300)).filter(Boolean).join('\n').slice(0, 700);
       if (!text) { tried.push(`${model}: empty`); continue; }
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({ explanation: text, model });

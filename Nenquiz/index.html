@@ -169,6 +169,7 @@ function showQuestion() {
 function answer(q, k) {
   const ok = k === q.a;
   markSeen(q);
+  record(q, ok);
   app.querySelectorAll('.opt').forEach((b, i) => {
     b.disabled = true;
     b.classList.add(i === q.a ? 'right' : i === k ? 'wrong' : 'dim');
@@ -182,6 +183,7 @@ function answer(q, k) {
     <div id="quick-out" aria-live="polite"></div>
     <div id="src-out"></div>
     <div id="why-out" aria-live="polite"></div>
+    <div id="chat-box"></div>
     <div class="next" style="justify-content:space-between"><button class="btn ghost" id="more">Know More</button><button class="btn" id="next">${last ? 'See my result' : 'Next'}</button></div>`;
   document.getElementById('more').onclick = () => knowMore(q, k);
   if (!ok) quickWhy(q, k);
@@ -192,11 +194,11 @@ function answer(q, k) {
   };
   document.getElementById('next').onclick = go;
   document.getElementById('next').focus();
-  keyHandler = (e) => { if (e.target && e.target.id === 'more') return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  keyHandler = (e) => { if (e.target && (e.target.id === 'more' || e.target.closest?.('#chat-box'))) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
 }
 
 // AI tutor: server-side function /api/explain calls Groq; no key in the browser.
-// A wrong answer gets a one-line explanation at once; "Know More" asks for the longer one.
+// A wrong answer gets a one-line explanation at once; "Know More" gives bullet points and opens a chat about the question.
 async function askTutor(q, k, detail) {
   const r = await fetch('/api/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact, detail }) });
@@ -220,12 +222,63 @@ async function knowMore(q, k) {
   try {
     const text = await askTutor(q, k, 'more');
     if (!out.isConnected) return;
-    out.innerHTML = `<p class="tutor"><b>More:</b> ${esc(text)}<small>AI explanation (Groq) · may contain mistakes; the fact above comes from the quiz data</small></p>`;
+    const points = text.split('\n').map((l) => l.replace(/^\s*(?:[-•*]|\d+\.)\s*/, '').trim()).filter(Boolean);
+    out.innerHTML = `<div class="tutor"><b>More:</b><ul style="margin:8px 0 0;padding-left:20px">${points.map((p) => `<li style="margin:6px 0">${esc(p)}</li>`).join('')}</ul><small>AI explanation (Groq) · may contain mistakes; the fact above comes from the quiz data</small></div>`;
     btn.remove();
+    openChat(q, k);
   } catch (e) {
+    openChat(q, k);
     out.innerHTML = '<p class="tutor wait">The tutor is unavailable right now. Try again in a moment.</p>';
     btn.disabled = false;
   }
+}
+
+// Figures for this browser session; the chat can answer about them.
+const stats = { byLevel: [[0, 0], [0, 0], [0, 0]], streak: 0 };   // per level: [answered, correct]
+function record(q, ok) {
+  const l = stats.byLevel[q.difficulty - 1];
+  if (l) { l[0]++; if (ok) l[1]++; }
+  stats.streak = ok ? stats.streak + 1 : 0;
+}
+function openChat(q, k) {
+  const box = document.getElementById('chat-box');
+  if (!box || box.firstChild) return;
+  box.innerHTML = `<div class="tutor"><b>Ask about this question</b>
+    <div id="chat-log" aria-live="polite" style="max-height:320px;overflow-y:auto"></div>
+    <form id="chat-form" style="display:flex;gap:8px;margin-top:10px">
+      <input id="chat-in" maxlength="300" autocomplete="off" aria-label="Your question" placeholder="Why not the other option? How am I doing?" style="flex:1;min-width:0;font:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:999px">
+      <button class="btn" type="submit" style="padding:12px 18px">Ask</button></form>
+    <small>AI (Groq) · may contain mistakes</small></div>`;
+  const log = document.getElementById('chat-log'), input = document.getElementById('chat-in');
+  const messages = [];
+  const line = (who, text) => {
+    const p = document.createElement('p');
+    p.style.margin = '8px 0 0';
+    p.innerHTML = `<b>${who}:</b> <span></span>`;
+    p.lastElementChild.textContent = text;
+    log.appendChild(p); log.scrollTop = log.scrollHeight;
+    return p.lastElementChild;
+  };
+  let busy = false;
+  document.getElementById('chat-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text || busy) return;
+    busy = true; input.value = '';
+    line('You', text);
+    messages.push({ role: 'user', content: text });
+    const out = line('Tutor', '…');
+    try {
+      const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact, stats, messages: messages.slice(-3) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.answer) throw new Error(d.error || 'No answer right now');
+      out.textContent = d.answer;
+      messages.push({ role: 'assistant', content: d.answer });
+    } catch (err) { out.textContent = err.message; messages.pop(); }
+    busy = false; log.scrollTop = log.scrollHeight;
+  };
+  input.focus();
 }
 
 // Adaptive play: 3 right in a row moves you up a level, 2 wrong in a row moves you down.
