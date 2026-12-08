@@ -119,6 +119,8 @@
 
 <template id="tpl">
   <p class="headline" id="headline"></p>
+  <section id="ais" aria-labelledby="ais-t" style="background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:14px;margin-top:12px;font-size:14px;line-height:1.5">
+    <b id="ais-t">AI suggestions</b> · <span id="ais-state" role="status">Checking the rule…</span><div id="ais-body"></div></section>
 
   <div class="filters" role="group" aria-label="Filters">
     <label>Period (era of the event)<select id="f-era"><option value="">All periods</option></select></label>
@@ -208,6 +210,7 @@ function init() {
   ['f-cat', 'f-dif', 'f-era'].forEach((id) => $(id).addEventListener('change', render));
   $('f-reset').addEventListener('click', () => { ['f-cat', 'f-dif', 'f-era'].forEach((id) => ($(id).value = '')); render(); $('f-era').focus(); });
   render();
+  suggestions();
 }
 
 const state = () => ({ cat: $('f-cat').value, dif: +$('f-dif').value || 0, era: $('f-era').value });
@@ -288,6 +291,44 @@ function renderKpis(s) {
       comp: `on <b>${C.flagged} of ${C.total}</b> countries (missing continent or area, ambiguous currency)`, link: ['/dashboard', 'Data quality →'],
       def: 'Sum of dq_flags in gumbel_quiz_gold.country_profile. A country can carry more than one flag. Unit: flags.' }),
   ].join('');
+}
+
+// AI proposes, a person approves. Runs on every load; ?limit= changes the rule's threshold for testing.
+async function suggestions() {
+  const state = $('ais-state'), body = $('ais-body');
+  const limit = new URLSearchParams(location.search).get('limit') || '';
+  try {
+    const r = await fetch('/api/suggest' + (limit ? '?limit=' + encodeURIComponent(limit) : ''));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    const lv = d.levels.map((l) => `<li>${esc(l.level)}: ${l.measured.toFixed(1)}% “most recently” vs target ${l.target.toFixed(1)}% (<b>${l.gap > 0 ? '+' : ''}${l.gap.toFixed(1)} pts</b>)${Math.abs(l.gap) > d.limit ? ' ⚠' : ''}</li>`).join('');
+    const facts = `<p style="margin:8px 0 0"><b>Rule:</b> ${esc(d.rule)}</p><ul style="margin:6px 0;padding-left:20px">${lv}</ul>`;
+    if (!d.met) { state.textContent = 'No attention needed'; body.innerHTML = facts; return; }
+    const p = d.proposal;
+    state.textContent = 'Rule met: your approval is needed';
+    body.innerHTML = `${facts}<p style="margin:8px 0"><b>Proposed action:</b> ${esc(p.label)}. ${esc(p.why)}</p>
+      <div style="border-left:3px solid var(--gold);padding:6px 12px;background:#FBF7EF"><b>${esc(p.title)}</b><br><span style="white-space:pre-wrap">${esc(p.draft)}</span></div>
+      <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="ais-name" aria-label="Your name" placeholder="Your name" maxlength="60" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px">
+        <input id="ais-pw" type="password" aria-label="Edit passcode" placeholder="Edit passcode" autocomplete="off" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px">
+        <button type="button" id="ais-yes">Approve</button><button type="button" id="ais-no">Reject</button></p>
+      <p id="ais-res" role="status" style="margin:8px 0 0">Nothing runs until you press Approve.</p>`;
+    const decide = async (decision) => {
+      const approver = $('ais-name').value.trim(), passcode = $('ais-pw').value, res = $('ais-res');
+      if (!approver || !passcode) { res.textContent = 'Enter your name and the edit passcode.'; return; }
+      $('ais-yes').disabled = $('ais-no').disabled = true; res.textContent = decision === 'approved' ? 'Running…' : 'Saving…';
+      try {
+        const r2 = await fetch('/api/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ decision, approver, passcode, action: p.action, title: p.title, draft: p.draft, requestId: p.requestId, limit: d.limit }) });
+        const x = await r2.json();
+        if (x.record) res.innerHTML = `<b>Saved record #${esc(x.record.id)}:</b> ${esc(x.record.decision)} by ${esc(x.record.approver)} at ${esc(x.record.decided_at.slice(0, 19).replace('T', ' '))} UTC · action: ${esc(x.record.action)} · ${esc(x.record.result)}`;
+        else { res.textContent = x.error || 'Not saved.'; if (r2.status === 401) $('ais-yes').disabled = $('ais-no').disabled = false; }
+        $('ais-pw').value = '';
+      } catch { res.textContent = 'No answer. Check where the action would arrive before trying again.'; }
+    };
+    $('ais-yes').onclick = () => decide('approved');
+    $('ais-no').onclick = () => decide('rejected');
+  } catch (e) { state.textContent = 'Not available'; body.textContent = e.message || 'Could not check the rule.'; }
 }
 
 let xaiRun = 0;

@@ -217,6 +217,24 @@ $('grev').onclick = () => {
   };
 };
 </script>
+<section class="card" aria-labelledby="nn"><span class="tag">Connection test · n8n</span><h2 id="nn">Send a project name to n8n and back</h2>
+  <p class="sub">The app’s server sends the name to an n8n workflow, which writes a greeting and returns it. The webhook address and secret stay on the server.</p>
+  <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="nname" value="NenQuiz" maxlength="80" aria-label="Project name" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"><button type="submit" id="nbtn">Test connection</button></form>
+  <p id="nres" role="status" aria-live="polite"></p></section>
+<script type="module">
+const $ = (i) => document.getElementById(i);
+$('nf').onsubmit = async (e) => {
+  e.preventDefault();
+  const out = $('nres');
+  $('nbtn').disabled = true; out.textContent = 'Asking n8n…';
+  try {
+    const r = await fetch('/api/n8n-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectName: $('nname').value }) });
+    const d = await r.json();
+    out.textContent = (r.ok ? 'n8n says: ' + d.message + ' · sent name: ' + d.projectName : 'Not connected: ' + d.error) + (d.requestId ? ' · request ID: ' + d.requestId : '');
+  } catch { out.textContent = 'No answer from the app server.'; }
+  $('nbtn').disabled = false;
+};
+</script>
 </main>
 </body>
 </html>

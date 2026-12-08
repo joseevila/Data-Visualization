@@ -1,0 +1,19 @@
+{
+  "name": "NenQuiz Hello World",
+  "nodes": [
+    { "name": "Webhook", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 0], "webhookId": "nenquiz-hello",
+      "parameters": { "httpMethod": "POST", "path": "nenquiz-hello", "authentication": "headerAuth", "responseMode": "responseNode", "options": {} } },
+    { "name": "Basic LLM Chain", "type": "@n8n/n8n-nodes-langchain.chainLlm", "typeVersion": 1.5, "position": [260, 0],
+      "parameters": { "promptType": "define", "text": "=Greet the project by its supplied name in one short sentence.\nProject name: {{ $json.body.projectName }}" } },
+    { "name": "Groq Chat Model", "type": "@n8n/n8n-nodes-langchain.lmChatGroq", "typeVersion": 1, "position": [260, 220],
+      "parameters": { "model": "openai/gpt-oss-20b", "options": {} } },
+    { "name": "Respond to Webhook", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [620, 0],
+      "parameters": { "respondWith": "json", "responseBody": "={{ JSON.stringify({ message: $json.text, requestId: $('Webhook').item.json.body.requestId }) }}", "options": {} } }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Basic LLM Chain", "type": "main", "index": 0 }]] },
+    "Groq Chat Model": { "ai_languageModel": [[{ "node": "Basic LLM Chain", "type": "ai_languageModel", "index": 0 }]] },
+    "Basic LLM Chain": { "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]] }
+  },
+  "settings": {}
+}
