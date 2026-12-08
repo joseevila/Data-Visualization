@@ -201,16 +201,16 @@ function answer(q, k) {
 // A wrong answer gets a one-line explanation at once; "Know More" gives bullet points and opens a chat about the question.
 async function askTutor(q, k, detail) {
   const r = await fetch('/api/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact, detail }) });
+    body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact, detail, key: q.key, stats }) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.explanation) throw new Error(data.error || 'unavailable');
-  return data.explanation;
+  return data;
 }
 async function quickWhy(q, k) {
   const out = document.getElementById('quick-out');
   out.innerHTML = '<p class="tutor wait">Asking the tutor…</p>';
   try {
-    const text = await askTutor(q, k, 'short');
+    const { explanation: text } = await askTutor(q, k, 'short');
     if (out.isConnected) out.innerHTML = `<p class="tutor"><b>Why:</b> ${esc(text)}<small>AI (Groq) · may contain mistakes</small></p>`;
   } catch (e) {
     if (out.isConnected) out.innerHTML = '<p class="tutor wait">No quick explanation right now. Try “Know More”.</p>';
@@ -220,10 +220,10 @@ async function knowMore(q, k) {
   const btn = document.getElementById('more'), out = document.getElementById('why-out');
   btn.disabled = true; out.innerHTML = '<p class="tutor wait">Asking the tutor…</p>';
   try {
-    const text = await askTutor(q, k, 'more');
+    const { explanation: text, sources = [] } = await askTutor(q, k, 'more');
     if (!out.isConnected) return;
     const points = text.split('\n').map((l) => l.replace(/^\s*(?:[-•*]|\d+\.)\s*/, '').trim()).filter(Boolean);
-    out.innerHTML = `<div class="tutor"><b>More:</b><ul style="margin:8px 0 0;padding-left:20px">${points.map((p) => `<li style="margin:6px 0">${esc(p)}</li>`).join('')}</ul><small>AI explanation (Groq) · may contain mistakes; the fact above comes from the quiz data</small></div>`;
+    out.innerHTML = `<div class="tutor"><b>More:</b><ul style="margin:8px 0 0;padding-left:20px">${points.map((p) => `<li style="margin:6px 0">${esc(p)}</li>`).join('')}</ul>${sources.length ? `<small>Read more: ${sources.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)} (Wikipedia)</a>`).join(' · ')}</small>` : ''}<small>AI explanation (Groq) · may contain mistakes; the fact above comes from the quiz data</small></div>`;
     btn.remove();
     openChat(q, k);
   } catch (e) {
@@ -270,7 +270,7 @@ function openChat(q, k) {
     const out = line('Tutor', '…');
     try {
       const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact, stats, messages: messages.slice(-3) }) });
+        body: JSON.stringify({ question: q.q, options: q.opts, correct: q.opts[q.a], chosen: q.opts[k], fact: q.fact, key: q.key, stats, messages: messages.slice(-3) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.answer) throw new Error(d.error || 'No answer right now');
       out.textContent = d.answer;

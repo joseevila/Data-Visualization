@@ -1,0 +1,21 @@
+{
+  "nodes": [
+    { "name": "Guide Webhook", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 460], "webhookId": "nenquiz-guide",
+      "parameters": { "httpMethod": "POST", "path": "nenquiz-guide", "authentication": "headerAuth", "responseMode": "responseNode", "options": {} } },
+    { "name": "AI Agent", "type": "@n8n/n8n-nodes-langchain.agent", "typeVersion": 1.9, "position": [300, 460],
+      "parameters": { "promptType": "define", "text": "=Selection: {{ JSON.stringify($json.body.record) }}",
+        "options": { "returnIntermediateSteps": true, "systemMessage": "Read the project guide using the read tool on every run. Apply its named rule to the supplied selection. Return the rule ID, the result and the field or value that supports it. If the guide cannot be read, say the assessment is unavailable.\nReply with JSON only: {\"ruleId\": \"R1 or R2\", \"result\": \"Complete, Incomplete or Unavailable\", \"evidence\": \"the field or value that supports it\"}. When a record is incomplete, use R2 and name the first missing field." } } },
+    { "name": "Agent Model", "type": "@n8n/n8n-nodes-langchain.lmChatGroq", "typeVersion": 1, "position": [240, 680],
+      "parameters": { "model": "openai/gpt-oss-20b", "options": { "temperature": 0 } } },
+    { "name": "Read project guide", "type": "n8n-nodes-base.httpRequestTool", "typeVersion": 4.2, "position": [460, 680],
+      "parameters": { "descriptionType": "manual", "toolDescription": "Reads the NenQuiz record guide. Use it on every run before judging a record.", "url": "https://nenquiz-history.vercel.app/guide/record-guide.md", "options": {} } },
+    { "name": "Respond with assessment", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [660, 460],
+      "parameters": { "respondWith": "json", "responseBody": "={{ JSON.stringify({ output: $json.output, guideText: ($json.intermediateSteps || []).map(s => String(s.observation)).join('\\n'), requestId: $('Guide Webhook').item.json.body.requestId }) }}", "options": {} } }
+  ],
+  "connections": {
+    "Guide Webhook": { "main": [[{ "node": "AI Agent", "type": "main", "index": 0 }]] },
+    "Agent Model": { "ai_languageModel": [[{ "node": "AI Agent", "type": "ai_languageModel", "index": 0 }]] },
+    "Read project guide": { "ai_tool": [[{ "node": "AI Agent", "type": "ai_tool", "index": 0 }]] },
+    "AI Agent": { "main": [[{ "node": "Respond with assessment", "type": "main", "index": 0 }]] }
+  }
+}

@@ -1,5 +1,6 @@
 // POST /api/ask — the "Know More" chat: follow-up questions about the quiz question just answered and the player's figures.
-// Uses Groq openai/gpt-oss-20b. The key stays in GROQ_API_KEY; the browser never sees it.
+// Uses Groq openai/gpt-oss-120b. The key stays in GROQ_API_KEY; the browser never sees it.
+import { professorGuide, historySources, sourceBlock, centuryRule } from './_professor.js';
 const HOSTS = ['nenquiz-history.vercel.app', 'localhost', '127.0.0.1'];
 const REFUSAL = 'I can only answer questions about this quiz question and your quiz figures.';
 
@@ -14,7 +15,7 @@ KPIs you can answer about (this browser session only):
 
 const INSTRUCTIONS = `Answer only questions about (a) the quiz question below and its topic, or (b) the six KPIs.
 For the KPIs use only the numbers in the table; never calculate or invent other figures. A level with no answers has no accuracy.
-For the quiz topic use the reference fact and well-established knowledge; never invent numbers or dates, and say when you are not sure.
+For the quiz topic use only the reference fact and the source text; never invent numbers or dates, and say when you are not sure.
 Never predict the future or the player's future results.
 For anything else reply exactly: "${REFUSAL}"
 Answer in at most two short sentences, plain text.`;
@@ -54,12 +55,14 @@ export default async function handler(req, res) {
     .filter((m) => m.content);
   if (!question || !correct || !history.length || history.at(-1).role !== 'user') return res.status(400).json({ error: 'Missing question' });
 
-  const system = `${CONTEXT}\n\n${INSTRUCTIONS}\n\nQuiz question: ${question}\nOptions: ${options.join(' | ')}\nCorrect answer: ${correct}\nPlayer chose: ${chosen} (${chosen === correct ? 'correct' : 'wrong'})\nReference fact: ${fact}\n\nKPI | value\n${kpiTable(b.stats)}`;
+  const guide = (await professorGuide()).split('## Coach')[0]; // coaching belongs in Know More, not in chat replies
+  const sources = await historySources({ key: clean(b.key, 80), question, correct, fact });
+  const system = `${guide}\n\n${CONTEXT}\n\n${INSTRUCTIONS}\n\nQuiz question: ${question}\nOptions: ${options.join(' | ')}\nCorrect answer: ${correct}\nPlayer chose: ${chosen} (${chosen === correct ? 'correct' : 'wrong'})\nReference fact: ${fact}\n${sourceBlock(sources)}${centuryRule(b.key, options)}\n\nKPI | value\n${kpiTable(b.stats)}`;
   try {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-oss-20b', temperature: 0.2, reasoning_effort: 'low', max_completion_tokens: 700,
+      body: JSON.stringify({ model: 'openai/gpt-oss-120b', temperature: 0.2, reasoning_effort: 'low', max_completion_tokens: 900,
         messages: [{ role: 'system', content: system }, ...history] }),
     });
     if (!r.ok) return res.status(502).json({ error: r.status === 429 ? 'The free limit was reached. Try again in a minute.' : 'The chat could not answer right now' });

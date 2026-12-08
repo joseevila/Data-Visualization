@@ -1,6 +1,9 @@
 // POST /api/explain — asks Groq for a short explanation of a quiz answer.
 // The key lives only in the Vercel env var GROQ_API_KEY; the browser never sees it.
 
+import { professorGuide, historySources, sourceBlock, centuryRule } from './_professor.js';
+import { kpiTable } from './ask.js';
+
 // Best first; only models this key can use are tried (see candidateModels).
 const MODELS = [process.env.GROQ_MODEL, 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'moonshotai/kimi-k2-instruct',
   'meta-llama/llama-4-maverick-17b-128e-instruct', 'qwen/qwen3-32b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'].filter(Boolean);
@@ -32,19 +35,22 @@ export default async function handler(req, res) {
 
   const wasRight = chosen === correct;
   const short = body.detail === 'short';
-  const system = 'You are a concise history and geography tutor inside a quiz game. ' +
+  const guide = await professorGuide();
+  const sources = await historySources({ key: clean(body.key, 80), question, correct, fact });
+  const system = `${guide}\n\n## This reply\n` +
     (short
-      ? 'In ONE sentence of at most 18 words, say why the correct answer is right. Give the deciding fact only. '
-      : 'The player wants to understand more. Write 3 or 4 short bullet points, one per line, each starting with "- " and at most 16 words: why the correct answer is right, ' +
-        (wasRight ? '' : 'why their choice is wrong, ') + 'and a little background that helps remember it. No introduction or closing line. ') +
-    'Use only the reference fact and well-established knowledge. If unsure of a detail, leave it out. Plain text, no markdown headings or bold.';
+      ? 'In ONE sentence of at most 18 words, say why the correct answer is right. Skip rule C1. '
+      : 'Write 3 or 4 bullet points, one per line, each starting with "- " and at most 18 words: why the correct answer is right' +
+        (wasRight ? '' : ', why their choice is wrong') + '. The last bullet is the "How to improve:" advice. No introduction or closing line. ') +
+    'Plain text, no headings or bold.';
   const messages = [
     { role: 'system', content: system },
     {
       role: 'user',
       content:
         `Question: ${question}\nOptions: ${options.join(' | ')}\nCorrect answer: ${correct}\n` +
-        `Player chose: ${chosen || '(no answer)'} (${wasRight ? 'correct' : 'wrong'})\nReference fact: ${fact}`,
+        `Player chose: ${chosen || '(no answer)'} (${wasRight ? 'correct' : 'wrong'})\nReference fact: ${fact}\n${sourceBlock(sources)}${centuryRule(body.key, options)}` +
+        (short ? '' : `\nPlayer figures this session:\n${kpiTable(body.stats)}`),
     },
   ];
 
@@ -71,7 +77,7 @@ export default async function handler(req, res) {
       const text = raw.split('\n').map((l) => clean(l.replace(/\*\*/g, ''), 300)).filter(Boolean).join('\n').slice(0, 700);
       if (!text) { tried.push(`${model}: empty`); continue; }
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ explanation: text, model });
+      return res.status(200).json({ explanation: text, model, sources: sources.map(({ title, url }) => ({ title, url })) });
     } catch (e) {
       tried.push(`${model}: network`);
     }

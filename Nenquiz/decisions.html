@@ -235,6 +235,32 @@ $('nf').onsubmit = async (e) => {
   $('nbtn').disabled = false;
 };
 </script>
+<section class="card" aria-labelledby="gr"><span class="tag">Agent with a read tool · n8n</span><h2 id="gr">Check a record against the guide file</h2>
+  <p class="sub">The agent reads <a href="/guide/record-guide.md">the guide file</a> on every run and applies its rules to the record you select.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+    <div><label for="gsel"><b>History event record</b></label><br><select id="gsel" style="max-width:100%"></select>
+      <pre id="grec" style="white-space:pre-wrap;font:inherit;background:#FBF7EF;border-radius:8px;padding:10px"></pre><button type="button" id="gbtn">Check record</button></div>
+    <div id="gout" role="status" aria-live="polite" style="border-left:3px solid var(--gold);padding:0 12px">No check yet.</div></div></section>
+<script type="module">
+const $ = (i) => document.getElementById(i);
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const D = await (await fetch('/diagnostic-data.json')).json();
+$('gsel').innerHTML = D.events.map((e) => `<option value="${esc(e[0])}">${esc(e[0])} · ${esc(e[1])}</option>`).join('');
+const want = new URLSearchParams(location.search).get('record'); if (D.events.some((e) => e[0] === want)) $('gsel').value = want;
+const show = () => { const e = D.events.find((x) => x[0] === $('gsel').value); $('grec').textContent = `id: ${e[0]}\ndescription: ${e[1]}\nyear: ${e[2]}\nfame_tier: ${e[3]}`; $('gout').textContent = 'No check yet.'; };
+$('gsel').onchange = show; show();
+$('gbtn').onclick = async () => {
+  const id = $('gsel').value; $('gbtn').disabled = true; $('gout').textContent = 'The agent is reading the guide…';
+  try {
+    const r = await fetch('/api/n8n-guide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    const d = await r.json();
+    $('gout').innerHTML = r.ok
+      ? `<p><b>Record:</b> ${esc(d.record.id)}<br><b>Rule:</b> ${esc(d.ruleId)}<br><b>Result:</b> ${esc(d.result)}<br><b>Evidence:</b> ${esc(d.evidence)}</p><p style="font-size:12px;color:var(--ink2)">Rule text the tool read: “${esc(d.ruleRead)}”<br>Request ID: ${esc(d.requestId)}</p>`
+      : `<p>${esc(d.error)}${d.requestId ? '<br>Request ID: ' + esc(d.requestId) : ''}</p>`;
+  } catch { $('gout').textContent = 'No answer from the app server.'; }
+  $('gbtn').disabled = false;
+};
+</script>
 </main>
 </body>
 </html>
