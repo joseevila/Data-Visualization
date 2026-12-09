@@ -240,6 +240,9 @@ $('nf').onsubmit = async (e) => {
   <div style="display:flex;gap:24px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><label for="gsel"><b>Lab record</b></label><br><select id="gsel" style="max-width:100%"></select>
       <pre id="grec" style="white-space:pre-wrap;word-break:break-word;font:inherit;background:#FBF7EF;border-radius:8px;padding:10px"></pre><button type="button" id="gbtn">Check and save</button></div>
     <div id="gout" role="status" aria-live="polite" style="flex:1;min-width:260px;border-left:3px solid var(--gold);padding:0 12px">No result open.</div></div>
+  <h3>Find the missing source</h3>
+  <p class="sub">A second agent searches Wikipedia for <b>lab-armada-no-source</b> and proposes a source. Nothing changes until you approve.</p>
+  <button type="button" id="sbtn">Find a source</button><div id="sout" role="status" aria-live="polite"></div>
   <h3>Saved results (newest first)</h3><div id="glist">Loading…</div></section>
 <script type="module">
 const $ = (i) => document.getElementById(i);
@@ -274,6 +277,30 @@ $('gbtn').onclick = async () => {
     if (r.ok) { await openResult(d.savedId); await loadList(); } else $('gout').textContent = d.error || 'No result.';
   } catch { $('gout').textContent = 'No answer from the app server.'; }
   $('gbtn').disabled = false;
+};
+const post = async (body) => {
+  const r = await fetch('/api/source', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { ok: r.ok, d: await r.json().catch(() => ({})) };
+};
+$('sbtn').onclick = async () => {
+  $('sbtn').disabled = true; $('sout').textContent = 'Searching…';
+  const { ok, d } = await post({ action: 'find' }).catch(() => ({ ok: false, d: {} }));
+  $('sbtn').disabled = false;
+  if (!ok || !d.proposal) { $('sout').textContent = d.error || d.why || 'No proposal.'; return; }
+  const p = d.proposal;
+  $('sout').innerHTML = `<p>Proposed source: <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><br><small>${esc(p.url)}</small></p>
+    <p><input id="sname" placeholder="Your name" maxlength="60" autocomplete="off"> <input id="spass" type="password" placeholder="Passcode" autocomplete="off"></p>
+    <p><button type="button" id="syes">Approve</button> <button type="button" id="sno">Reject</button></p><p id="smsg"></p>`;
+  const decide = async (action) => {
+    $('syes').disabled = $('sno').disabled = true; $('smsg').textContent = 'Saving your decision…';
+    const { ok, d } = await post({ action, requestId: p.requestId, url: p.url, approver: $('sname').value, passcode: $('spass').value }).catch(() => ({ ok: false, d: {} }));
+    if (!ok) { $('smsg').textContent = d.error || 'No answer.'; $('syes').disabled = $('sno').disabled = false; return; }
+    if (d.rejected) { $('smsg').textContent = 'Rejected. The record was not changed.'; return; }
+    $('smsg').textContent = 'Approved. The record with its source was checked and saved.';
+    await openResult(d.savedId); await loadList();
+  };
+  $('syes').onclick = () => decide('approve');
+  $('sno').onclick = () => decide('reject');
 };
 loadList();
 const saved = new URLSearchParams(location.search).get('result'); if (saved) openResult(saved);

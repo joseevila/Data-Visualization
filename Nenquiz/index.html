@@ -175,7 +175,7 @@ function answer(q, k) {
     b.classList.add(i === q.a ? 'right' : i === k ? 'wrong' : 'dim');
   });
   const s = state;
-  if (s.mode === 'test') s.answers.push({ d: q.difficulty, ok });
+  if (s.mode === 'test') s.answers.push({ d: q.difficulty, ok, q: q.q, fact: q.fact, right: q.opts[q.a] });
   else adapt(ok);
   const last = s.mode === 'test' && s.i === s.qs.length - 1;
   document.getElementById('after').innerHTML = `
@@ -328,9 +328,26 @@ function results(fromPlay = false) {
           <div class="dots">${r.map((a) => `<i class="${a.ok ? 'ok' : 'no'}"></i>`).join('')}</div>
           <span class="verdict ${right[i] >= 3 ? 'ok' : right[i] === 2 ? 'meh' : 'no'}">${right[i]}/${PER_ROUND} · ${right[i] >= 3 ? 'real knowledge' : right[i] === 2 ? 'maybe guessing' : 'chance level'}</span></div>`).join('')}
       </div>
+      <div class="card"><button class="btn ghost" id="plan-btn">My study plan</button><div id="plan-out" aria-live="polite"></div></div>
       ${menuControls(level)}
     </div>`;
   bindMenu(level);
+  bindPlan(state.answers);
+}
+
+// Study plan: the n8n Plan Agent reads the professor guide and uses only this test's results.
+function bindPlan(answers) {
+  const btn = document.getElementById('plan-btn'), out = document.getElementById('plan-out');
+  btn.onclick = async () => {
+    btn.disabled = true; out.innerHTML = '<p class="tutor wait">Making your plan…</p>';
+    try {
+      const r = await fetch('/api/study-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.plan) throw new Error(d.error || 'No plan right now');
+      out.innerHTML = `<div class="tutor"><ul style="margin:0;padding-left:20px">${d.plan.map((p) => `<li style="margin:6px 0">${esc(p)}</li>`).join('')}</ul><small>AI study plan (n8n agent) · may contain mistakes</small></div>`;
+      btn.remove();
+    } catch (e) { out.innerHTML = `<p class="tutor wait">${esc(e.message)}</p>`; btn.disabled = false; }
+  };
 }
 
 function menu() {

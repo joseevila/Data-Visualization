@@ -1,0 +1,293 @@
+{
+  "nodes": [
+    {
+      "name": "Ruta",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.route }}",
+                    "rightValue": "guide",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "guide"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.route }}",
+                    "rightValue": "plan",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "plan"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.route }}",
+                    "rightValue": "source",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "source"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "professor"
+        }
+      }
+    },
+    {
+      "name": "Plan Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [
+        320,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.selection }}",
+        "options": {
+          "returnIntermediateSteps": true,
+          "systemMessage": "You are the NenQuiz professor making a study plan.\nFirst call the tool 'Read study guide' and follow its role and filter rules.\nUse only the figures and missed questions supplied. Never invent facts or predict results.\nReply with plain text only: 3 bullet points, one per line, each starting with \"- \" and at most 22 words: the weakest level, what to review from the missed questions, and one way to practise.",
+          "maxIterations": 5
+        }
+      }
+    },
+    {
+      "name": "Plan Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        260,
+        220
+      ],
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      }
+    },
+    {
+      "name": "Read study guide",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        220
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Reads the professor guide. Use it on every run.",
+        "url": "https://nenquiz-history.vercel.app/guide/professor-guide.md",
+        "options": {}
+      }
+    },
+    {
+      "name": "Respond plan",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ output: $json.output, steps: ($json.intermediateSteps || []).map(s => ({ tool: s.action.tool, result: String(s.observation).slice(0, 12000) })) }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Source Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [
+        320,
+        440
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.selection }}",
+        "options": {
+          "returnIntermediateSteps": true,
+          "systemMessage": "You find a source for a history record that has none.\nCall the tool 'Search Wikipedia pages' with words from the record description.\nChoose the one article that is about the event and whose text states the record's year. Copy its fullurl exactly; never write an address yourself.\nReply with JSON only: {\"title\": \"...\", \"url\": \"...\"} or {\"url\": null} if no article fits.",
+          "maxIterations": 5
+        }
+      }
+    },
+    {
+      "name": "Source Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        260,
+        660
+      ],
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      }
+    },
+    {
+      "name": "Search Wikipedia pages",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        660
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Searches Wikipedia and returns 3 articles with their fullurl and introduction.",
+        "url": "=https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=3&prop=extracts%7Cinfo&inprop=url&exintro=1&explaintext=1&exchars=1200&exlimit=3&gsrsearch={{ encodeURIComponent($fromAI('search_words', 'Words describing the event', 'string')) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "NenQuizStudyApp/1.0 (educational quiz)"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Respond source",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        440
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ output: $json.output, steps: ($json.intermediateSteps || []).map(s => ({ tool: s.action.tool, result: String(s.observation).slice(0, 12000) })) }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Plan Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Plan Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read study guide": {
+      "ai_tool": [
+        [
+          {
+            "node": "Plan Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Source Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Source Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Source Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Wikipedia pages": {
+      "ai_tool": [
+        [
+          {
+            "node": "Source Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
