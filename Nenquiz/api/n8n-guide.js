@@ -19,11 +19,10 @@ export default async function handler(req, res) {
   if (!row) return res.status(400).json({ error: 'Unknown record' });
   const record = { id: row[0], description: row[1], year: row[2], fame_tier: row[3] };
   const requestId = `guide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const url = base.replace(/\/[^/]+$/, '/nenquiz-guide');
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': secret },
-      body: JSON.stringify({ record, requestId }), signal: AbortSignal.timeout(45000) });
-    if (!r.ok) return res.status(502).json({ error: r.status === 404 ? 'n8n has no published webhook with the path nenquiz-guide' : `n8n answered with status ${r.status}: open the execution to see which node failed`, record, requestId });
+    const r = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': secret },
+      body: JSON.stringify({ route: 'guide', record, requestId }), signal: AbortSignal.timeout(45000) });
+    if (!r.ok) return res.status(502).json({ error: r.status === 404 ? 'The n8n workflow is not published' : `n8n answered with status ${r.status}: open the execution to see which node failed`, record, requestId });
     const d = await r.json().catch(() => ({}));
     // Only trust an assessment when the execution shows the guide was actually read.
     const guideText = String(d.guideText || '');

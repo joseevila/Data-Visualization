@@ -51,3 +51,21 @@ export function centuryRule(key, options) {
 export const sourceBlock = (sources) => (sources.length
   ? sources.map((s) => `Source text (Wikipedia, "${s.title}"): ${s.text.replace(/\s+/g, ' ')}`).join('\n')
   : 'Source text: none. Use the reference fact only.');
+
+// Asks the n8n professor agent. Returns { why } instead of { text } when n8n is off, unpublished or did not read the guide,
+// so the quiz keeps working with the direct tutor.
+export async function n8nProfessor(selection) {
+  const base = (process.env.N8N_WEBHOOK_URL || '').trim(), secret = (process.env.N8N_WEBHOOK_SECRET || '').trim();
+  if (!base || !secret) return { why: 'not configured' };
+  try {
+    const r = await fetch(base, { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': secret },
+      body: JSON.stringify({ route: 'professor', selection }), signal: AbortSignal.timeout(20000) });
+    if (!r.ok) return { why: `n8n status ${r.status}` };
+    const d = await r.json();
+    const results = (d.steps || []).map((s) => String(s.result));
+    if (!results.some((t) => t.includes('professor guide'))) return { why: 'the guide was not read' };
+    const text = String(d.output || '').split('\n').map((l) => l.replace(/\*\*/g, '').trim()).filter(Boolean).join('\n').slice(0, 700);
+    return text.startsWith('-') ? { text } : { why: 'the reply was not bullet points' };
+  } catch (e) { return { why: e?.name === 'TimeoutError' ? 'no answer in time' : 'unreadable reply' }; }
+}

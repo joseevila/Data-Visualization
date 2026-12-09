@@ -1,0 +1,164 @@
+{
+  "nodes": [
+    {
+      "name": "Professor Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nenquiz-professor",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "nenquiz-professor"
+    },
+    {
+      "name": "Professor Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [
+        300,
+        900
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.selection }}",
+        "options": {
+          "returnIntermediateSteps": true,
+          "systemMessage": "You are the NenQuiz professor.\nFirst call the tool 'Read professor guide' and follow its rules.\nThen, for history questions, call 'Search history website' with search words about the question. Keep only articles that are really about this question and ignore the rest. If the search fails, use the reference fact only.\nNever contradict the correct answer. If century ranges are given, use them.\nReply with plain text only: 3 or 4 bullet points, one per line, each starting with \"- \" and at most 18 words. The last bullet starts with \"How to improve:\".",
+          "maxIterations": 5
+        }
+      }
+    },
+    {
+      "name": "Professor Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        180,
+        1140
+      ],
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      }
+    },
+    {
+      "name": "Read professor guide",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        1140
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Reads the professor guide with the filtering and coaching rules. Use it first, on every run.",
+        "url": "https://nenquiz-history.vercel.app/guide/professor-guide.md",
+        "options": {}
+      }
+    },
+    {
+      "name": "Search history website",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        580,
+        1140
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Searches Wikipedia and returns the introduction of the 3 best matching articles.",
+        "url": "=https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exchars=900&exlimit=3&gsrsearch={{ encodeURIComponent($fromAI('search_words', 'Words to search for, about the quiz question', 'string')) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "NenQuizStudyApp/1.0 (educational quiz)"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Respond with explanation",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        900
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ output: $json.output, steps: ($json.intermediateSteps || []).map(s => ({ tool: s.action.tool, result: String(s.observation).slice(0, 6000) })) }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Professor Webhook": {
+      "main": [
+        [
+          {
+            "node": "Professor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Professor Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond with explanation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Professor Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Professor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read professor guide": {
+      "ai_tool": [
+        [
+          {
+            "node": "Professor Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search history website": {
+      "ai_tool": [
+        [
+          {
+            "node": "Professor Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

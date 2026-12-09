@@ -1,7 +1,7 @@
 // POST /api/explain — asks Groq for a short explanation of a quiz answer.
 // The key lives only in the Vercel env var GROQ_API_KEY; the browser never sees it.
 
-import { professorGuide, historySources, sourceBlock, centuryRule } from './_professor.js';
+import { professorGuide, historySources, sourceBlock, centuryRule, n8nProfessor } from './_professor.js';
 import { kpiTable } from './ask.js';
 
 // Best first; only models this key can use are tried (see candidateModels).
@@ -54,6 +54,16 @@ export default async function handler(req, res) {
     },
   ];
 
+  let n8nSkipped; // why the n8n agent was not used (no addresses or secrets in it)
+  if (!short) {
+    const viaN8n = await n8nProfessor(messages[1].content);
+    n8nSkipped = viaN8n.why;
+    if (viaN8n.text) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ explanation: viaN8n.text, via: 'n8n', sources: sources.map(({ title, url }) => ({ title, url })) });
+    }
+  }
+
   const auth = { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' };
   const tried = [];
   let models = await candidateModels(auth);
@@ -77,7 +87,7 @@ export default async function handler(req, res) {
       const text = raw.split('\n').map((l) => clean(l.replace(/\*\*/g, ''), 300)).filter(Boolean).join('\n').slice(0, 700);
       if (!text) { tried.push(`${model}: empty`); continue; }
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ explanation: text, model, sources: sources.map(({ title, url }) => ({ title, url })) });
+      return res.status(200).json({ explanation: text, model, n8nSkipped, sources: sources.map(({ title, url }) => ({ title, url })) });
     } catch (e) {
       tried.push(`${model}: network`);
     }

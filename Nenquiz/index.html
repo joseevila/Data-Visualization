@@ -220,10 +220,10 @@ async function knowMore(q, k) {
   const btn = document.getElementById('more'), out = document.getElementById('why-out');
   btn.disabled = true; out.innerHTML = '<p class="tutor wait">Asking the tutor…</p>';
   try {
-    const { explanation: text, sources = [] } = await askTutor(q, k, 'more');
+    const { explanation: text, sources = [], via } = await askTutor(q, k, 'more');
     if (!out.isConnected) return;
     const points = text.split('\n').map((l) => l.replace(/^\s*(?:[-•*]|\d+\.)\s*/, '').trim()).filter(Boolean);
-    out.innerHTML = `<div class="tutor"><b>More:</b><ul style="margin:8px 0 0;padding-left:20px">${points.map((p) => `<li style="margin:6px 0">${esc(p)}</li>`).join('')}</ul>${sources.length ? `<small>Read more: ${sources.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)} (Wikipedia)</a>`).join(' · ')}</small>` : ''}<small>AI explanation (Groq) · may contain mistakes; the fact above comes from the quiz data</small></div>`;
+    out.innerHTML = `<div class="tutor"><b>More:</b><ul style="margin:8px 0 0;padding-left:20px">${points.map((p) => `<li style="margin:6px 0">${esc(p)}</li>`).join('')}</ul>${sources.length ? `<small>Read more: ${sources.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)} (Wikipedia)</a>`).join(' · ')}</small>` : ''}<small>AI explanation (${via === 'n8n' ? 'n8n agent' : 'Groq'}) · may contain mistakes; the fact above comes from the quiz data</small></div>`;
     btn.remove();
     openChat(q, k);
   } catch (e) {
