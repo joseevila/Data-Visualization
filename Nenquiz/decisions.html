@@ -235,31 +235,48 @@ $('nf').onsubmit = async (e) => {
   $('nbtn').disabled = false;
 };
 </script>
-<section class="card" aria-labelledby="gr"><span class="tag">Agent with a read tool · n8n</span><h2 id="gr">Check a record against the guide file</h2>
-  <p class="sub">The agent reads <a href="/guide/record-guide.md">the guide file</a> on every run and applies its rules to the record you select.</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
-    <div><label for="gsel"><b>History event record</b></label><br><select id="gsel" style="max-width:100%"></select>
-      <pre id="grec" style="white-space:pre-wrap;font:inherit;background:#FBF7EF;border-radius:8px;padding:10px"></pre><button type="button" id="gbtn">Check record</button></div>
-    <div id="gout" role="status" aria-live="polite" style="border-left:3px solid var(--gold);padding:0 12px">No check yet.</div></div></section>
+<section class="card" aria-labelledby="gr"><span class="tag">Decision tree · n8n + Supabase</span><h2 id="gr">Route a record and save the decision</h2>
+  <p class="sub">The agent reads <a href="/guide/record-guide.md">the guide file</a>, routes the record to <b>ready</b> or <b>needs_info</b> and saves the result. Lab records are synthetic.</p>
+  <div style="display:flex;gap:24px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><label for="gsel"><b>Lab record</b></label><br><select id="gsel" style="max-width:100%"></select>
+      <pre id="grec" style="white-space:pre-wrap;word-break:break-word;font:inherit;background:#FBF7EF;border-radius:8px;padding:10px"></pre><button type="button" id="gbtn">Check and save</button></div>
+    <div id="gout" role="status" aria-live="polite" style="flex:1;min-width:260px;border-left:3px solid var(--gold);padding:0 12px">No result open.</div></div>
+  <h3>Saved results (newest first)</h3><div id="glist">Loading…</div></section>
 <script type="module">
 const $ = (i) => document.getElementById(i);
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const D = await (await fetch('/diagnostic-data.json')).json();
-$('gsel').innerHTML = D.events.map((e) => `<option value="${esc(e[0])}">${esc(e[0])} · ${esc(e[1])}</option>`).join('');
-const want = new URLSearchParams(location.search).get('record'); if (D.events.some((e) => e[0] === want)) $('gsel').value = want;
-const show = () => { const e = D.events.find((x) => x[0] === $('gsel').value); $('grec').textContent = `id: ${e[0]}\ndescription: ${e[1]}\nyear: ${e[2]}\nfame_tier: ${e[3]}`; $('gout').textContent = 'No check yet.'; };
-$('gsel').onchange = show; show();
+let labs = [];
+const show = () => { const r = labs.find((x) => x.id === $('gsel').value); if (r) $('grec').textContent = Object.entries(r).map(([k, v]) => `${k}: ${v}`).join('\n'); };
+fetch('/api/n8n-guide').then((r) => r.json()).then((d) => { labs = d.records || []; $('gsel').innerHTML = labs.map((r) => `<option>${esc(r.id)}</option>`).join(''); show(); });
+$('gsel').onchange = show;
+const when = (t) => new Date(t).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
+async function openResult(id) {   // a separate read: the row shown comes from Supabase, not from the agent's reply
+  $('gout').textContent = 'Reading the saved row…';
+  const r = await fetch(`/api/results?id=${encodeURIComponent(id)}`).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok) { $('gout').textContent = d.error || 'Could not read the saved row.'; return; }
+  const x = d.result;
+  $('gout').innerHTML = `<p><b>Status: ${esc(x.status)}</b> (${esc(x.kind)})</p><p>Record: ${esc(x.source_record_id)}<br>Rule: ${esc(x.rule_id)}<br>Reason: ${esc(x.reason)}${x.question ? `<br>Question: <b>${esc(x.question)}</b>` : ''}</p><p><small>Read from Supabase · ID ${esc(x.id)}<br>Saved ${when(x.created_at)}</small></p>`;
+  history.replaceState(null, '', `?result=${x.id}`);
+}
+async function loadList() {
+  const d = await fetch('/api/results').then((r) => r.json()).catch(() => ({}));
+  $('glist').innerHTML = d.results?.length
+    ? `<ul style="padding-left:18px">${d.results.map((x) => `<li style="margin:6px 0"><a href="?result=${esc(x.id)}" data-id="${esc(x.id)}">${esc(x.id)}</a><br>${esc(x.source_record_id)} · <b>${esc(x.status)}</b>${x.question ? ` · ${esc(x.question)}` : ''} · ${when(x.created_at)}</li>`).join('')}</ul>`
+    : esc(d.error || 'Nothing saved yet.');
+  $('glist').querySelectorAll('a[data-id]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openResult(a.dataset.id); }));
+}
 $('gbtn').onclick = async () => {
-  const id = $('gsel').value; $('gbtn').disabled = true; $('gout').textContent = 'The agent is reading the guide…';
+  $('gbtn').disabled = true; $('gout').textContent = 'The agent is reading the guide…';
   try {
-    const r = await fetch('/api/n8n-guide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
-    const d = await r.json();
-    $('gout').innerHTML = r.ok
-      ? `<p><b>Record:</b> ${esc(d.record.id)}<br><b>Rule:</b> ${esc(d.ruleId)}<br><b>Result:</b> ${esc(d.result)}<br><b>Evidence:</b> ${esc(d.evidence)}</p><p style="font-size:12px;color:var(--ink2)">Rule text the tool read: “${esc(d.ruleRead)}”<br>Request ID: ${esc(d.requestId)}</p>`
-      : `<p>${esc(d.error)}${d.requestId ? '<br>Request ID: ' + esc(d.requestId) : ''}</p>`;
+    const r = await fetch('/api/n8n-guide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: $('gsel').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { await openResult(d.savedId); await loadList(); } else $('gout').textContent = d.error || 'No result.';
   } catch { $('gout').textContent = 'No answer from the app server.'; }
   $('gbtn').disabled = false;
 };
+loadList();
+const saved = new URLSearchParams(location.search).get('result'); if (saved) openResult(saved);
 </script>
 </main>
 </body>

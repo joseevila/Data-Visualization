@@ -1,0 +1,306 @@
+{
+  "nodes": [
+    {
+      "name": "Guide Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Record: {{ JSON.stringify($json.body.record) }}",
+        "options": {
+          "returnIntermediateSteps": true,
+          "systemMessage": "Read the project guide using the read tool on every run, then apply its named rules to the supplied record.\nReply with JSON only: {\"status\": \"ready or needs_info\", \"ruleId\": \"R1 or R2\", \"reason\": \"one short sentence naming the field or values that decide it\", \"question\": \"one specific question for the missing field, or null when ready\"}.\nIf the guide cannot be read, reply {\"status\": \"unavailable\"}."
+        }
+      }
+    },
+    {
+      "name": "Guide Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        220
+      ],
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {
+          "temperature": 0
+        }
+      }
+    },
+    {
+      "name": "Read guide file",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        220
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Reads the NenQuiz record guide. Use it on every run before judging a record.",
+        "url": "https://nenquiz-history.vercel.app/guide/record-guide.md",
+        "options": {}
+      }
+    },
+    {
+      "name": "Check output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = $input.first().json;\nconst guide = (out.intermediateSteps || []).map(s => String(s.observation)).join('\\n');\nconst body = $('Webhook').first().json.body;\nlet a = {};\ntry { a = JSON.parse(String(out.output).match(/\\{[\\s\\S]*\\}/)[0]); } catch (e) {}\nlet error = '';\nif (!guide.includes('R1')) error = 'The guide was not read';\nelse if (!['ready', 'needs_info'].includes(a.status)) error = 'Invalid status from the agent';\nelse if (!a.ruleId || !a.reason) error = 'Missing rule or reason';\nelse if (a.status === 'needs_info' && !a.question) error = 'Missing follow-up question';\nreturn [{ json: { status: error ? 'error' : a.status, ruleId: a.ruleId, reason: a.reason, question: a.question, error, recordId: body.record.id, requestId: body.requestId } }];"
+      }
+    },
+    {
+      "name": "Route by status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "ready",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "ready"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "needs_info",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "needs_info"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "error"
+        }
+      }
+    },
+    {
+      "name": "Build final record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const j = $input.first().json;\nreturn [{ json: { p_source_record_id: j.recordId, p_status: 'ready', p_kind: 'final', p_rule_id: String(j.ruleId), p_reason: String(j.reason).slice(0, 400), p_question: null } }];"
+      }
+    },
+    {
+      "name": "Build draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        40
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const j = $input.first().json;\nreturn [{ json: { p_source_record_id: j.recordId, p_status: 'needs_info', p_kind: 'draft', p_rule_id: String(j.ruleId), p_reason: String(j.reason).slice(0, 400), p_question: String(j.question).slice(0, 300) } }];"
+      }
+    },
+    {
+      "name": "Save to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        -60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://baxldqcehgznbsyrflbf.supabase.co/rest/v1/rpc/route_result_add",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Return saved ID",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1260,
+        -60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ savedId: $json.id }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Return error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: $json.error || 'Invalid result' }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Guide Agent": {
+      "main": [
+        [
+          {
+            "node": "Check output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guide Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Guide Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read guide file": {
+      "ai_tool": [
+        [
+          {
+            "node": "Guide Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check output": {
+      "main": [
+        [
+          {
+            "node": "Route by status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by status": {
+      "main": [
+        [
+          {
+            "node": "Build final record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build final record": {
+      "main": [
+        [
+          {
+            "node": "Save to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build draft": {
+      "main": [
+        [
+          {
+            "node": "Save to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Return saved ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

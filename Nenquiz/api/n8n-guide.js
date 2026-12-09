@@ -1,38 +1,30 @@
-// POST /api/n8n-guide — sends the selected history event to the n8n AI Agent, which reads guide/record-guide.md
-// with a tool and applies its rules. The webhook address and secret stay on the server.
-import { readFileSync } from 'node:fs';
-
-const DATA = JSON.parse(readFileSync(new URL('../diagnostic-data.json', import.meta.url), 'utf8'));
+// POST /api/n8n-guide — sends a lab record to the n8n agent, which reads guide/record-guide.md, routes on the
+// status and saves the outcome in Supabase. Only the saved row ID comes back; the page reads the row separately.
+import { LAB_RECORDS } from './_records.js';
 const HOSTS = ['nenquiz-history.vercel.app', 'localhost', '127.0.0.1'];
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Use POST' }); }
+  if (req.method === 'GET') return res.status(200).json({ records: LAB_RECORDS });
+  if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'Use GET or POST' }); }
   let host = '';
   try { host = new URL(req.headers.origin || req.headers.referer || '').hostname; } catch { host = ''; }
   if (!HOSTS.includes(host) && !(host.endsWith('.vercel.app') && host.startsWith('nenquiz-history'))) return res.status(403).json({ error: 'Not allowed' });
-  const base = (process.env.N8N_WEBHOOK_URL || '').trim(), secret = (process.env.N8N_WEBHOOK_SECRET || '').trim();
-  if (!base || !secret) return res.status(503).json({ error: 'The n8n connection is not configured' });
+  const url = (process.env.N8N_WEBHOOK_URL || '').trim(), secret = (process.env.N8N_WEBHOOK_SECRET || '').trim();
+  if (!url || !secret) return res.status(503).json({ error: 'The n8n connection is not configured' });
   let b = req.body || {};
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
-  const row = DATA.events.find((e) => e[0] === b.id);
-  if (!row) return res.status(400).json({ error: 'Unknown record' });
-  const record = { id: row[0], description: row[1], year: row[2], fame_tier: row[3] };
+  const record = LAB_RECORDS.find((r) => r.id === b.id);
+  if (!record) return res.status(400).json({ error: 'Unknown record' });
   const requestId = `guide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   try {
-    const r = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': secret },
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': secret },
       body: JSON.stringify({ route: 'guide', record, requestId }), signal: AbortSignal.timeout(45000) });
-    if (!r.ok) return res.status(502).json({ error: r.status === 404 ? 'The n8n workflow is not published' : `n8n answered with status ${r.status}: open the execution to see which node failed`, record, requestId });
+    if (!r.ok) return res.status(502).json({ error: r.status === 404 ? 'The n8n workflow is not published' : `n8n answered with status ${r.status}: open the execution to see which node failed` });
     const d = await r.json().catch(() => ({}));
-    // Only trust an assessment when the execution shows the guide was actually read.
-    const guideText = String(d.guideText || '');
-    if (!guideText.includes('R1')) return res.status(502).json({ error: 'Assessment unavailable: the guide was not read in this run', record, requestId });
-    let a = {};
-    try { a = JSON.parse(String(d.output).match(/\{[\s\S]*\}/)[0]); } catch { return res.status(502).json({ error: 'The agent did not return a readable result', record, requestId }); }
-    const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').slice(0, 300);
-    const rule = (guideText.replace(/\\n/g, '\n').match(/A record is complete only when[^\n"]*/) || [''])[0];
-    return res.status(200).json({ record, requestId, ruleId: clean(a.ruleId), result: clean(a.result), evidence: clean(a.evidence), ruleRead: clean(rule) });
+    if (!/^[0-9a-f-]{36}$/.test(d.savedId || '')) return res.status(502).json({ error: `Nothing was saved: ${String(d.error || 'n8n returned no row ID').slice(0, 200)}` });
+    return res.status(200).json({ savedId: d.savedId, requestId });
   } catch (e) {
-    return res.status(504).json({ error: e?.name === 'TimeoutError' ? 'No answer from n8n in time' : 'The request could not be sent', record, requestId });
+    return res.status(504).json({ error: e?.name === 'TimeoutError' ? 'No answer from n8n in time — check the saved list before retrying' : 'The request could not be sent' });
   }
 }
