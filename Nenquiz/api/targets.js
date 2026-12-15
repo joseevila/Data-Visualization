@@ -1,5 +1,6 @@
 // GET /api/targets — reads the "most recently" targets from Supabase (gumbel_quiz.bank_target).
-// POST /api/targets — saves one target change (checked: passcode, validation, expected revision).
+// POST /api/targets — saves one target change (checked: passcode, editor name, validation, expected revision).
+// The editor's name is stored in gumbel_quiz.bank_target_log.changed_by, so every change records who made it.
 // SUPABASE_SERVICE_ROLE_KEY and EDIT_PASSCODE live only in Vercel env vars; the browser never sees them.
 const ALLOWED_HOSTS = ['nenquiz-history.vercel.app', 'localhost', '127.0.0.1'];
 const txt = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -33,7 +34,9 @@ export default async function handler(req, res) {
     if (body.confirmed !== true) return res.status(400).json({ error: 'Not confirmed — nothing was saved' });
     const level = Number(body.level), value = Number(body.value), rev = Number(body.expectedRevision);
     if (![1, 2, 3].includes(level) || !Number.isFinite(value) || !Number.isInteger(rev)) return res.status(400).json({ error: 'Invalid input' });
-    const r = await call('bank_target_save', { p_level: level, p_new: value, p_expected_revision: rev, p_reason: txt(body.reason, 500) }).catch(() => null);
+    const editor = txt(body.editor, 60);
+    if (editor.length < 2) return res.status(400).json({ error: 'Give your name (2 to 60 characters) — it is stored with the change' });
+    const r = await call('bank_target_save', { p_level: level, p_new: value, p_expected_revision: rev, p_reason: txt(body.reason, 500), p_changed_by: editor }).catch(() => null);
     if (!r) return res.status(504).json({ error: 'No answer — read the targets again before retrying' });
     const data = await r.json().catch(() => ({}));
     if (r.ok) return res.status(200).json({ saved: data });
