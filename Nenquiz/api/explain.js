@@ -78,8 +78,8 @@ export default async function handler(req, res) {
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
         tried.push(`${model}: ${r.status} ${clean(err?.error?.code || err?.error?.type || '', 40)}`.trim());
-        if (r.status === 401 || r.status === 403 || r.status === 429) break; // key or quota problem: other models won't help
-        continue;
+        if (r.status === 401 || r.status === 403) break; // key problem: other models won't help
+        continue; // 429 included: Groq rate limits are per model, so the next model can still answer
       }
       const data = await r.json();
       const raw = stripThinking(data?.choices?.[0]?.message?.content || '');
