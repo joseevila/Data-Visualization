@@ -15,7 +15,7 @@
 --   Grain: one row per country · Key: country_id (unique, not null)
 --   country_id text (2 lowercase letters) · country text (display name, capitalised)
 --   continent text (one of 6 continents or 'Unassigned (transcontinental)', never NULL)
---   area_km2 numeric (NULL allowed only if unknown) · size_class text ('standard',
+--   area_km2 numeric (NULL allowed only if unknown; filled values come from silver.area_correction) · size_class text ('standard',
 --   'microstate (<1,000 km²)', 'unknown') · currency text (NULL unless status = 'resolved')
 --   currency_status text ('resolved', 'ambiguous (quarantined)', 'missing')
 --   question_count bigint (≥ 0, links in RAW question_country) · dq_flags integer (≥ 0)
@@ -35,7 +35,7 @@
 --   A1 country_profile key unique and not null
 --   A2 country_profile rows = RAW country rows                  (reconciliation)
 --   A3 continent_summary.countries total = RAW country rows      (reconciliation)
---   A4 continent_summary.total_area_km2 total = RAW area total   (reconciliation, measure)
+--   A4 continent_summary.total_area_km2 total = RAW area total + documented corrections (silver.area_correction)
 --   A5 continent_summary.question_links total = RAW links        (reconciliation, measure)
 --   A6 question_count per country = RAW links per country        (row-level reconciliation)
 --   A7 continent within domain, no NULL
@@ -58,9 +58,9 @@ WITH checks AS (
          (SELECT SUM(countries) FROM gumbel_quiz_gold.continent_summary),
          (SELECT COUNT(*) FROM gumbel_quiz.country)
   UNION ALL
-  SELECT 'A4 total area = RAW total area (km², rounded)',
+  SELECT 'A4 total area = RAW total area + documented corrections (km², rounded)',
          (SELECT ROUND(SUM(total_area_km2)) FROM gumbel_quiz_gold.continent_summary),
-         (SELECT ROUND(SUM(area_km2)) FROM gumbel_quiz.country)
+         (SELECT ROUND(SUM(area_km2)) FROM gumbel_quiz.country) + (SELECT COALESCE(SUM(area_km2),0) FROM gumbel_quiz_silver.area_correction)
   UNION ALL
   SELECT 'A5 question links = RAW links',
          (SELECT SUM(question_links) FROM gumbel_quiz_gold.continent_summary),

@@ -34,10 +34,10 @@ UNION ALL SELECT 'blank continent in output', (SELECT COUNT(*)::text FROM gumbel
 UNION ALL SELECT 'names starting "the "', (SELECT COUNT(*)::text FROM gumbel_quiz.country WHERE name ~ '^the '), (SELECT COUNT(*)::text FROM gumbel_quiz_gold.country_profile WHERE country ~* '^the ')
 UNION ALL SELECT 'ambiguous currency shown as fact', (SELECT COUNT(*)::text FROM gumbel_quiz_silver.currency_quarantine WHERE currency_name IS NOT NULL), (SELECT COUNT(*)::text FROM gumbel_quiz_gold.country_profile WHERE currency_status <> 'resolved' AND currency IS NOT NULL)
 UNION ALL SELECT 'microstates kept (flagged)', (SELECT COUNT(*)::text FROM gumbel_quiz.country WHERE area_km2 < 1000), (SELECT COUNT(*)::text FROM gumbel_quiz_gold.country_profile WHERE size_class LIKE 'microstate%')
-UNION ALL SELECT 'total area km² (measure)', (SELECT ROUND(SUM(area_km2))::text FROM gumbel_quiz.country), (SELECT SUM(total_area_km2)::text FROM gumbel_quiz_gold.continent_summary)
+UNION ALL SELECT 'total area km² (measure; RAW + documented corrections)', (SELECT (ROUND(SUM(area_km2)) + (SELECT COALESCE(SUM(area_km2),0) FROM gumbel_quiz_silver.area_correction))::text FROM gumbel_quiz.country), (SELECT SUM(total_area_km2)::text FROM gumbel_quiz_gold.continent_summary)
 UNION ALL SELECT 'question links (measure)', (SELECT COUNT(*)::text FROM gumbel_quiz.question_country), (SELECT SUM(question_links)::text FROM gumbel_quiz_gold.continent_summary)
 UNION ALL SELECT 'countries across continents', (SELECT COUNT(*)::text FROM gumbel_quiz.country), (SELECT SUM(countries)::text FROM gumbel_quiz_gold.continent_summary);
--- Result: 107→107 · 0→0 · 6→0 · 5→0 · 60→0 · 6→6 · 124,271,097→124,271,097 · 1,200→1,200 · 107→107
+-- Result: 107→107 · 0→0 · 6→0 · 5→0 · 60→0 · 6→6 · 124,313,997→124,313,997 (incl. Denmark 42,900, GitHub #3) · 1,200→1,200 · 107→107
 
 -- ── 4. RAW UNCHANGED (same fingerprints before and after) ──
 SELECT 'country' AS raw_table, COUNT(*) AS rows, md5(string_agg(t::text, '|' ORDER BY t::text)) AS fingerprint FROM gumbel_quiz.country t

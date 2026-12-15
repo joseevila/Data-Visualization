@@ -15,7 +15,7 @@ CREATE OR REPLACE VIEW gumbel_quiz_gold.country_profile WITH (security_invoker =
 SELECT cc.country_id,
        cc.name_display    AS country,
        cc.continent_label AS continent,          -- 'Unassigned (transcontinental)' instead of NULL
-       cc.area_km2,                               -- NULL only when unknown (Denmark)
+       cc.area_km2,                               -- Denmark filled in silver (area_correction, GitHub #3)
        cc.size_class,                             -- standard / microstate (<1,000 km²) / unknown
        r.currency_name    AS currency,            -- shown only when resolved
        cc.currency_status,                        -- resolved / ambiguous (quarantined) / missing
