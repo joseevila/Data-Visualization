@@ -44,7 +44,7 @@ export default async function handler(req, res) {
       ? 'In ONE sentence of at most 18 words, say why the correct answer is right. Skip rule C1. '
       : 'Write 3 or 4 bullet points, one per line, each starting with "- " and at most 18 words: why the correct answer is right' +
         (wasRight ? '' : ', why their choice is wrong') + '. The last bullet is the "How to improve:" advice. No introduction or closing line. ') +
-    'Plain text, no headings or bold.';
+    'Plain text, no headings or bold. State facts directly; never mention "the reference fact" or "the source text".';
   const messages = [
     { role: 'system', content: system },
     {
