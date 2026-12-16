@@ -3,6 +3,7 @@
 
 import { professorGuide, historySources, sourceBlock, centuryRule, n8nProfessor } from './_professor.js';
 import { kpiTable } from './ask.js';
+import { overLimit, TOO_MANY } from './_limit.js';
 
 // Best first; only models this key can use are tried (see candidateModels).
 const MODELS = [process.env.GROQ_MODEL, 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'moonshotai/kimi-k2-instruct',
@@ -20,6 +21,7 @@ export default async function handler(req, res) {
   try { host = new URL(origin).hostname; } catch { host = ''; }
   const sameDeployment = host.endsWith('.vercel.app') && host.startsWith('nenquiz-history');
   if (!ALLOWED_HOSTS.includes(host) && !sameDeployment) return res.status(403).json({ error: 'Not allowed' });
+  if (await overLimit(req, 'explain', 30)) return res.status(429).json(TOO_MANY);
 
   if (!process.env.GROQ_API_KEY) return res.status(503).json({ error: 'Explanations are not configured' });
 

@@ -32,6 +32,8 @@ export default async function handler(req, res) {
     const body = typeof req.body === 'string' ? safe(req.body) : (req.body || {});
     if (body.passcode !== EDIT_PASSCODE) return res.status(401).json({ error: 'Wrong passcode' });
     if (body.confirmed !== true) return res.status(400).json({ error: 'Not confirmed — nothing was saved' });
+    // Number('') and Number(null) are 0, a valid target: refuse blanks before converting (S1, GitHub #5).
+    if (body.value === null || body.value === undefined || String(body.value).trim() === '') return res.status(400).json({ error: 'Enter a target from 0 to 100' });
     const level = Number(body.level), value = Number(body.value), rev = Number(body.expectedRevision);
     if (![1, 2, 3].includes(level) || !Number.isFinite(value) || !Number.isInteger(rev)) return res.status(400).json({ error: 'Invalid input' });
     const editor = txt(body.editor, 60);

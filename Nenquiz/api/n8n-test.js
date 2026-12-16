@@ -12,6 +12,7 @@ export default async function handler(req, res) {
   if (!url || !secret) return res.status(503).json({ error: 'The n8n connection is not configured yet' });
   let b = req.body || {};
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
+  if (!process.env.EDIT_PASSCODE || b.passcode !== process.env.EDIT_PASSCODE) return res.status(401).json({ error: 'Wrong passcode — n8n was not called' });
   const projectName = typeof b.projectName === 'string' ? b.projectName.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
   if (!projectName) return res.status(400).json({ error: 'Type a project name' });
   // The request ID is how one click is matched to one n8n execution.

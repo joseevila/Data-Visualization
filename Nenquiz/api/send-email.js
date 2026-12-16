@@ -15,6 +15,7 @@ export default async function handler(req, res) {
   if (!RESEND_API_KEY || !RESEND_FROM || !RESEND_TO) return res.status(503).json({ error: 'Email is not configured' });
 
   const body = typeof req.body === 'string' ? safeJson(req.body) : (req.body || {});
+  if (!process.env.EDIT_PASSCODE || body.passcode !== process.env.EDIT_PASSCODE) return res.status(401).json({ error: 'Wrong passcode — nothing was sent' });
   if (body.confirmed !== true) return res.status(400).json({ error: 'Not confirmed — nothing was sent' });
   const subject = text(body.subject, 150).replace(/\n/g, ' ');
   const message = text(body.body, 3000);

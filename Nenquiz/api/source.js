@@ -15,6 +15,7 @@ export default async function handler(req, res) {
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
 
   if (b.action === 'find') {
+    if (!process.env.EDIT_PASSCODE || b.passcode !== process.env.EDIT_PASSCODE) return res.status(401).json({ error: 'Wrong passcode — no search was run' });
     const selection = `Record: ${JSON.stringify(RECORD)}`;
     const { data, error } = await callN8n({ route: 'source', selection });
     if (error) return res.status(502).json({ error });

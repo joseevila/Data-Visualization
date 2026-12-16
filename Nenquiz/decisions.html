@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Decisions · Gumbel Quiz</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="/diag.css">
 </head>
 <body>
@@ -223,7 +223,7 @@ $('grev').onclick = () => {
 </script>
 <section class="card" aria-labelledby="nn"><span class="tag">Connection test · n8n</span><h2 id="nn">Send a project name to n8n and back</h2>
   <p class="sub">The app’s server sends the name to an n8n workflow, which writes a greeting and returns it. The webhook address and secret stay on the server.</p>
-  <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="nname" value="NenQuiz" maxlength="80" aria-label="Project name" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"><button type="submit" id="nbtn">Test connection</button></form>
+  <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="nname" value="NenQuiz" maxlength="80" aria-label="Project name" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"><input id="npw" type="password" autocomplete="off" placeholder="Edit passcode" aria-label="Edit passcode" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"><button type="submit" id="nbtn">Test connection</button></form>
   <p id="nres" role="status" aria-live="polite"></p></section>
 <script type="module">
 const $ = (i) => document.getElementById(i);
@@ -232,7 +232,7 @@ $('nf').onsubmit = async (e) => {
   const out = $('nres');
   $('nbtn').disabled = true; out.textContent = 'Asking n8n…';
   try {
-    const r = await fetch('/api/n8n-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectName: $('nname').value }) });
+    const r = await fetch('/api/n8n-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectName: $('nname').value, passcode: $('npw').value }) });
     const d = await r.json();
     out.textContent = (r.ok ? 'n8n says: ' + d.message + ' · sent name: ' + d.projectName : 'Not connected: ' + d.error) + (d.requestId ? ' · request ID: ' + d.requestId : '');
   } catch { out.textContent = 'No answer from the app server.'; }
@@ -242,11 +242,11 @@ $('nf').onsubmit = async (e) => {
 <section class="card" aria-labelledby="gr"><span class="tag">Decision tree · n8n + Supabase</span><h2 id="gr">Route a record and save the decision</h2>
   <p class="sub">The agent reads <a href="/guide/record-guide.md">the guide file</a>, routes the record to <b>ready</b> or <b>needs_info</b> and saves the result. Lab records are synthetic.</p>
   <div style="display:flex;gap:24px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><label for="gsel"><b>Lab record</b></label><br><select id="gsel" style="max-width:100%"></select>
-      <pre id="grec" style="white-space:pre-wrap;word-break:break-word;font:inherit;background:#FBF7EF;border-radius:8px;padding:10px"></pre><button type="button" id="gbtn">Check and save</button></div>
+      <pre id="grec" style="white-space:pre-wrap;word-break:break-word;font:inherit;background:#FBF7EF;border-radius:8px;padding:10px"></pre><input id="rpw" type="password" autocomplete="off" placeholder="Edit passcode" aria-label="Edit passcode" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"> <button type="button" id="gbtn">Check and save</button></div>
     <div id="gout" role="status" aria-live="polite" style="flex:1;min-width:260px;border-left:3px solid var(--gold);padding:0 12px">No result open.</div></div>
   <h3>Find the missing source</h3>
   <p class="sub">A second agent searches Wikipedia for <b>lab-armada-no-source</b> and proposes a source. Nothing changes until you approve.</p>
-  <button type="button" id="sbtn">Find a source</button><div id="sout" role="status" aria-live="polite"></div>
+  <input id="fpw" type="password" autocomplete="off" placeholder="Edit passcode" aria-label="Edit passcode" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"> <button type="button" id="sbtn">Find a source</button><div id="sout" role="status" aria-live="polite"></div>
   <h3>Saved results (newest first)</h3><div id="glist">Loading…</div></section>
 <script type="module">
 const $ = (i) => document.getElementById(i);
@@ -276,7 +276,7 @@ async function loadList() {
 $('gbtn').onclick = async () => {
   $('gbtn').disabled = true; $('gout').textContent = 'The agent is reading the guide…';
   try {
-    const r = await fetch('/api/n8n-guide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: $('gsel').value }) });
+    const r = await fetch('/api/n8n-guide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: $('gsel').value, passcode: $('rpw').value }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok) { await openResult(d.savedId); await loadList(); } else $('gout').textContent = d.error || 'No result.';
   } catch { $('gout').textContent = 'No answer from the app server.'; }
@@ -288,7 +288,7 @@ const post = async (body) => {
 };
 $('sbtn').onclick = async () => {
   $('sbtn').disabled = true; $('sout').textContent = 'Searching…';
-  const { ok, d } = await post({ action: 'find' }).catch(() => ({ ok: false, d: {} }));
+  const { ok, d } = await post({ action: 'find', passcode: $('fpw').value }).catch(() => ({ ok: false, d: {} }));
   $('sbtn').disabled = false;
   if (!ok || !d.proposal) { $('sout').textContent = d.error || d.why || 'No proposal.'; return; }
   const p = d.proposal;

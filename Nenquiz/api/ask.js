@@ -1,5 +1,6 @@
 // POST /api/ask — the "Know More" chat: follow-up questions about the quiz question just answered and the player's figures.
 // Uses Groq openai/gpt-oss-120b. The key stays in GROQ_API_KEY; the browser never sees it.
+import { overLimit, TOO_MANY } from './_limit.js';
 import { professorGuide, historySources, sourceBlock, centuryRule } from './_professor.js';
 const HOSTS = ['nenquiz-history.vercel.app', 'localhost', '127.0.0.1'];
 const REFUSAL = 'I can only answer questions about this quiz question and your quiz figures.';
@@ -48,6 +49,7 @@ export default async function handler(req, res) {
   let host = '';
   try { host = new URL(req.headers.origin || req.headers.referer || '').hostname; } catch { host = ''; }
   if (!HOSTS.includes(host) && !(host.endsWith('.vercel.app') && host.startsWith('nenquiz-history'))) return res.status(403).json({ error: 'Not allowed' });
+  if (await overLimit(req, 'ask', 20)) return res.status(429).json(TOO_MANY);
   let b = req.body || {};
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
   if (!process.env.GROQ_API_KEY) return res.status(503).json({ error: 'The chat is not configured' });

@@ -14,6 +14,7 @@ export default async function handler(req, res) {
   if (!url || !secret) return res.status(503).json({ error: 'The n8n connection is not configured' });
   let b = req.body || {};
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
+  if (!process.env.EDIT_PASSCODE || b.passcode !== process.env.EDIT_PASSCODE) return res.status(401).json({ error: 'Wrong passcode — nothing was checked or saved' });
   const record = LAB_RECORDS.find((r) => r.id === b.id);
   if (!record) return res.status(400).json({ error: 'Unknown record' });
   const requestId = `guide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

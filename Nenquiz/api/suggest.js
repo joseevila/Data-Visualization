@@ -2,6 +2,7 @@
 // GET  /api/suggest[?limit=10] — checks the rule; if met, asks Groq to choose one action and write a draft. Runs nothing.
 // POST /api/suggest            — records Approve or Reject (with name and time). Only Approve runs the action,
 //                                using the same code as the email, Trello and GitHub forms.
+import { overLimit, TOO_MANY } from './_limit.js';
 import sendEmail from './send-email.js';
 import trello from './trello.js';
 import github from './github.js';
@@ -63,10 +64,14 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   let b = req.body || {};
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
-  const wanted = Number(req.method === 'GET' ? new URL(req.url, 'http://x').searchParams.get('limit') : b.limit);
-  const limit = Number.isFinite(wanted) && wanted > 0 && wanted <= 100 ? wanted : DEFAULT_LIMIT;
+  const given = req.method === 'GET' ? new URL(req.url, 'http://x').searchParams.get('limit') : b.limit;
+  const wanted = Number(given);
+  // A limit that is given but not a number from 1 to 100 is refused, not silently replaced (S1, GitHub #5).
+  if (given !== null && given !== undefined && given !== '' && !(Number.isFinite(wanted) && wanted > 0 && wanted <= 100)) return res.status(400).json({ error: 'limit must be a number from 1 to 100' });
+  const limit = given === null || given === undefined || given === '' ? DEFAULT_LIMIT : wanted;
 
   if (req.method === 'GET') {
+    if (await overLimit(req, 'suggest', 10)) return res.status(429).json(TOO_MANY);
     try {
       const check = await checkRule(limit);
       if (!check.met) return res.status(200).json({ ...check, proposal: null });
@@ -92,7 +97,7 @@ export default async function handler(req, res) {
     if (b.decision === 'rejected') return res.status(200).json({ record });
 
     const body = `${draft}\n\nRule figures: ${summary(check)}\nProposed by AI, approved by ${approver}.\nhttps://nenquiz-history.vercel.app/overview`;
-    const out = b.action === 'email' ? await run(sendEmail, req, { subject: title, body, confirmed: true })
+    const out = b.action === 'email' ? await run(sendEmail, req, { subject: title, body, passcode: b.passcode, confirmed: true })
       : b.action === 'task' ? await run(trello, req, { title, description: body, requestId, passcode: b.passcode, confirmed: true })
         : await run(github, req, { title, body, requestId, passcode: b.passcode, confirmed: true });
     const result = out.ok

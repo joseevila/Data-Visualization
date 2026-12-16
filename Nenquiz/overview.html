@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Question Bank Overview</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
   :root {
     --sand: #F5F0E8; --card: #FFFFFF; --ink: #1C1A16; --ink2: #4A463F; --muted: #6B665E;
@@ -120,7 +120,7 @@
 <template id="tpl">
   <p class="headline" id="headline"></p>
   <section id="ais" aria-labelledby="ais-t" style="background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:14px;margin-top:12px;font-size:14px;line-height:1.5">
-    <b id="ais-t">AI suggestions</b> · <span id="ais-state" role="status">Checking the rule…</span><div id="ais-body"></div></section>
+    <b id="ais-t">AI suggestions</b> · <span id="ais-state" role="status">Checking the rule…</span><div id="ais-body" tabindex="0" aria-label="AI suggestion details" style="height:220px;overflow-y:auto;margin-top:6px"></div></section>
 
   <div class="filters" role="group" aria-label="Filters">
     <label>Period (era of the event)<select id="f-era"><option value="">All periods</option></select></label>

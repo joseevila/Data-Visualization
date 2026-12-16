@@ -1,6 +1,7 @@
 // POST /api/explain-figure — explains the overview's lead figure with Groq.
 // The browser sends only the filters; the server calculates the figures itself. The key stays in GROQ_API_KEY.
 import { readFileSync } from 'node:fs';
+import { overLimit, TOO_MANY } from './_limit.js';
 
 const DATA = JSON.parse(readFileSync(new URL('../overview-data.json', import.meta.url), 'utf8'));
 const ERAS = ['Ancient (before 500)', 'Medieval (500–1499)', 'Early modern (1500–1799)', 'Modern (1800+)'];
@@ -44,6 +45,7 @@ export default async function handler(req, res) {
   let host = '';
   try { host = new URL(req.headers.origin || req.headers.referer || '').hostname; } catch { host = ''; }
   if (!HOSTS.includes(host) && !(host.endsWith('.vercel.app') && host.startsWith('nenquiz-history'))) return res.status(403).json({ error: 'Not allowed' });
+  if (await overLimit(req, 'figure', 10)) return res.status(429).json(TOO_MANY);
   let b = req.body || {};
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
   const era = ERAS.includes(b.era) ? b.era : 'Modern (1800+)';

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diagnostic C · Date Gaps</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="/diag.css">
 </head>
 <body>
@@ -166,7 +166,7 @@ Sent from the quiz dashboard.`;
         <p class="sub">Edit the subject and message, then review. Nothing is sent until you press “Confirm and send”. The recipient is fixed on the server: Resend’s test sender can only deliver to the account owner.</p>
         <div id="mf"><label for="msub"><b>Subject</b></label><br><input id="msub" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px;margin:4px 0 10px">
         <label for="mbody"><b>Message</b></label><br><textarea id="mbody" rows="16" style="width:100%;font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px;margin-top:4px"></textarea>
-        <p><button id="mrev">Review message</button></p></div>
+        <p><label for="mpw"><b>Edit passcode</b></label> <input id="mpw" type="password" autocomplete="off" placeholder="Edit passcode" aria-label="Edit passcode" style="font:inherit;padding:8px;border:1px solid #CFC6B6;border-radius:8px"> <button id="mrev">Review message</button></p></div>
         <div id="mrv" hidden></div><p id="mres" role="status" aria-live="polite"></p>`;
       app.appendChild(sec);
       $('msub').value = 'History quiz: modern events dominate hard questions';
@@ -175,6 +175,7 @@ Sent from the quiz dashboard.`;
       $('mrev').onclick = () => {
         const subj = $('msub').value.trim(), msg = $('mbody').value.trim();
         if (!subj || !msg) { $('mres').textContent = 'Subject and message are required.'; return; }
+        if (!$('mpw').value) { $('mres').textContent = 'Enter the edit passcode.'; return; }
         $('mf').hidden = true; $('mres').textContent = '';
         $('mrv').hidden = false;
         $('mrv').innerHTML = `<div class="assoc"><b>Review.</b> To: the permitted recipient set on the server (the Resend account owner) · From: Resend test sender · Subject: <b>${esc(subj)}</b><pre style="white-space:pre-wrap;font:inherit;margin:8px 0">${esc(msg)}</pre></div>
@@ -184,7 +185,7 @@ Sent from the quiz dashboard.`;
           if (sending) return; sending = true; $('mgo').disabled = true; $('mno').disabled = true;
           $('mres').textContent = 'Sending…';
           try {
-            const r = await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subj, body: msg, confirmed: true }) });
+            const r = await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subj, body: msg, passcode: $('mpw').value, confirmed: true }) });
             const d = await r.json().catch(() => ({}));
             $('mres').innerHTML = r.ok ? `Sent. Status: ${esc(d.status)} · Message ID: <b>${esc(d.id)}</b>` : `Not sent: ${esc(d.error || r.status)}${d.detail ? ' (' + esc(d.detail) + ')' : ''}. Check the Resend Emails list before retrying.`;
             if (!r.ok) { sending = false; $('mgo').disabled = false; $('mno').disabled = false; }

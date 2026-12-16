@@ -1,11 +1,13 @@
 // POST /api/study-plan — after the test, the n8n Plan Agent turns this session's results into three study points.
 import { sameSite, callN8n } from './_n8n.js';
+import { overLimit, TOO_MANY } from './_limit.js';
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Use POST' }); }
   if (!sameSite(req)) return res.status(403).json({ error: 'Not allowed' });
+  if (await overLimit(req, 'plan', 5)) return res.status(429).json(TOO_MANY);
   let b = req.body || {};
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
   const answers = (Array.isArray(b.answers) ? b.answers : []).slice(0, 15).filter((a) => [1, 2, 3].includes(a?.d));
