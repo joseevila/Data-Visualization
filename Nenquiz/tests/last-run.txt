@@ -66,7 +66,7 @@ PASS | keyboard | view-b: 25 Tabs show visible focus | 25 stops, 0 without outli
 PASS | narrow | view-b: no page-wide sideways scroll at 375px | 0px overflow
 PASS | narrow | view-b: wide tables scroll by keyboard and are labelled | 3 wide, 0 not focusable/labelled
 PASS | labels | view-c: every control has a name | 0 unnamed
-PASS | keyboard | view-c: 25 Tabs show visible focus | 25 stops, 0 without outline
+PASS | keyboard | view-c: 25 Tabs show visible focus | 24 stops, 0 without outline
 PASS | narrow | view-c: no page-wide sideways scroll at 375px | 0px overflow
 PASS | narrow | view-c: wide tables scroll by keyboard and are labelled | 1 wide, 0 not focusable/labelled
 PASS | labels | detail-a: every control has a name | 0 unnamed
